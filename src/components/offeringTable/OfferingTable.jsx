@@ -48,26 +48,25 @@ function OfferingTable({filters = {}}) {
     }, [statusKey, semesterKey, subjectKey, professorKey])
 
     useEffect(() => {
-        async function goToPage() {
-            if (currentPageIndex < 0) {return} // invalid page index
+        goToPage(currentPageIndex)
+    }, [pageSize, initialLoading])
 
-            const totalLoaded = offerings.length
-            const firstOfferingIndex = currentPageIndex * pageSize
-            const lastOfferingIndex = firstOfferingIndex + (pageSize - 1)
+    async function goToPage(targetPageIndex) {
+        if (targetPageIndex < 0) {return} // invalid page index
 
-            if (lastOfferingIndex >= totalLoaded) // we need to query the database for more offerings
-            {
-                const fetchCount = (lastOfferingIndex + 1 - totalLoaded)
-                await fetchOfferings(cursor, offerings, fetchCount)
-            }
-            setInitialLoading(false)
+        setCurrentPageIndex(targetPageIndex)
+
+        const totalLoaded = offerings.length
+        const firstOfferingIndex = targetPageIndex * pageSize
+        const lastOfferingIndex = firstOfferingIndex + (pageSize - 1)
+
+        if (lastOfferingIndex >= totalLoaded) // we need to query the database for more offerings
+        {
+            const fetchCount = (lastOfferingIndex + 1 - totalLoaded)
+            await fetchOfferings(cursor, offerings, fetchCount)
         }
-
-        console.log(currentPageIndex, pageSize)
-
-        goToPage()
-    }, [currentPageIndex, pageSize, initialLoading])
-
+        setInitialLoading(false)
+    }
 
     async function fetchOfferings(currentCursor = null, prevOfferings = [], fetchCount = 10) {
         const currentRequestId = ++requestId.current
@@ -195,7 +194,7 @@ function OfferingTable({filters = {}}) {
                             currentPageIndex={currentPageIndex}
                             totalPages={totalPages}
                             pageSize={pageSize}
-                            onPageChange={setCurrentPageIndex}
+                            onPageChange={goToPage}
                             onPageSizeChange={(newPageSize) => {
                                 setPageSize(newPageSize)
                                 setCurrentPageIndex(0)

@@ -30,7 +30,9 @@ function OfferingTableRow({ offering, selectDialogOption }) {
             <TableCell>{offering.display.professorNameLast + ", " + offering.display.professorNameFirst}</TableCell>
             <TableCell>{offering.display.offeringStatusName}</TableCell>
             <TableCell className="text-right">
-                <OfferingActions 
+                <OfferingActions
+                    professorKey={offering.fields.professorKey}
+                    hasSyllabus={offering.fields.statusKey !== "NOT_UPLOADED"}
                     selectDialogOption={selectDialogOption}
                     hovering={hovering}
                 />
