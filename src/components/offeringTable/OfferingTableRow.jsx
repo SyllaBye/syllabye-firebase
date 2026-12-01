@@ -1,8 +1,10 @@
 import { useState } from "react";
 
-import { Table, TableRow, TableCell } from "@/shadcn/ui/table";
+import { TableRow, TableCell } from "@/shadcn/ui/table";
+import { Badge } from "@/shadcn/ui/badge";
 
 import OfferingActions from "./OfferingActions";
+import OfferingStatusBadge from "@/components/OfferingStatusBadge";
 
 
 function OfferingTableRow({ offering, selectDialogOption }) {
@@ -52,15 +54,21 @@ function OfferingTableRow({ offering, selectDialogOption }) {
 
             {/* Professor */}
             <TableCell>
-                <div className="flex flex-col md:block">
-                    <span>{offering.display.professorNameLast}, </span>
-                    <span>{offering.display.professorNameFirst}</span>
-                </div>
+                {offering.fields.professorKey ? (
+                    <div className="flex flex-col md:block">
+                        <span>{offering.display.professorNameLast}, </span>
+                        <span>{offering.display.professorNameFirst}</span>
+                    </div>
+                ) : (
+                    <Badge className="bg-muted text-muted-foreground">
+                        Unassigned
+                    </Badge>
+                )}
             </TableCell>
 
             {/* Status */}
             <TableCell className="hidden md:table-cell">
-                {offering.display.offeringStatusName}
+                <OfferingStatusBadge status={offering.fields.statusKey} />
             </TableCell>
 
             {/* Actions */}

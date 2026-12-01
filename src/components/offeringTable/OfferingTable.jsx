@@ -48,11 +48,6 @@ function OfferingTable({filters = {}}) {
     }, [statusKey, semesterKey, subjectKey, professorKey])
 
     useEffect(() => {
-        // prevent us from attempting to load the initial page twice when "initialLoading" toggles
-        if (initialLoading !== true) {
-            return
-        }
-
         // We may need to load more offerings for this page
         goToPage(currentPageIndex)
     }, [pageSize, initialLoading])
