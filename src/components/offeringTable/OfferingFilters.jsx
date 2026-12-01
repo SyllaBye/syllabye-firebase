@@ -1,27 +1,60 @@
 import { Label } from "@/shadcn/ui/label";
 
+import SelectSemester from '@/components/selectors/SelectSemester';
+import SelectOfferingStatus from '@/components/selectors/SelectOfferingStatus';
+import SelectSubject from '@/components/selectors/SelectSubject';
+import SelectProfessor from '@/components/selectors/SelectProfessor';
 
-function OfferingFilters({ SelectOfferingStatus, SelectSemester, SelectSubject, SelectProfessor }) {
+function OfferingFilters({ filters, setFilters }) {
     return (
-        <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 xl:grid-cols-4">
-            <div className="min-w-0 space-y-2">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] justify-items-center gap-x-6 gap-y-4">
+            <div className="space-y-1 mx-1">
                 <Label>Status</Label>
-                {SelectOfferingStatus}
+                <SelectOfferingStatus
+                    value={filters.status.value}
+                    onValueChange={newItem => setFilters(prev => ({
+                        ...prev,
+                        status: newItem
+                    }))}
+                    selectionMode='all'
+                />
             </div>
 
-            <div className="min-w-0 space-y-2">
+            <div className="space-y-1 mx-1">
                 <Label>Semester</Label>
-                {SelectSemester}
+                <SelectSemester
+                    value={filters.semester.value}
+                    onValueChange={newItem => setFilters(prev => ({
+                        ...prev,
+                        semester: newItem
+                    }))}
+                    selectionMode='all'
+                />
             </div>
 
-            <div className="min-w-0 space-y-2">
+            <div className="space-y-1 mx-1">
                 <Label>Subject</Label>
-                {SelectSubject}
+                <SelectSubject 
+                    value={filters.subject.value}
+                    onValueChange={newItem => setFilters(prev => ({
+                        ...prev,
+                        subject: newItem
+                    }))}
+                    selectionMode='all'
+                />
             </div>
 
-            <div className="min-w-0 space-y-2">
+            <div className="space-y-1 mx-1">
                 <Label>Professor</Label>
-                {SelectProfessor}
+                <SelectProfessor
+                    value={filters.professor.value}
+                    onValueChange={newItem => setFilters(prev => ({
+                        ...prev,
+                        professor: newItem
+                    }))}
+                    selectionMode='all'
+                    filterIsActive={true}
+                />
             </div>
         </div>
     )

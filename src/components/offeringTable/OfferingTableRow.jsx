@@ -1,9 +1,8 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
-import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/shadcn/ui/table";
+import { Table, TableRow, TableCell } from "@/shadcn/ui/table";
 
 import OfferingActions from "./OfferingActions";
-
 
 
 function OfferingTableRow({ offering, selectDialogOption }) {
@@ -13,7 +12,7 @@ function OfferingTableRow({ offering, selectDialogOption }) {
     return (
         <TableRow
             className="
-                h-15
+                h-20 md:h-15
                 border-b border-border/80
                 odd:bg-background
                 even:bg-muted/20
@@ -23,14 +22,52 @@ function OfferingTableRow({ offering, selectDialogOption }) {
             onMouseEnter={() => setHovering(true)}
             onMouseLeave={() => setHovering(false)}
         >
-            <TableCell>{offering.display.semesterName}</TableCell>
-            <TableCell>{offering.fields.subjectKey}</TableCell>
-            <TableCell>{offering.fields.courseCode}</TableCell>
-            <TableCell>{offering.fields.sectionCodeKey}</TableCell>
-            <TableCell>{offering.display.professorNameLast + ", " + offering.display.professorNameFirst}</TableCell>
-            <TableCell>{offering.display.offeringStatusName}</TableCell>
+            {/* Semester */}
+            <TableCell className="hidden md:table-cell whitespace-nowrap">
+                {offering.display.semesterName}
+            </TableCell>
+
+            {/* Desktop: Separate course columns */}
+            <TableCell className="hidden md:table-cell">
+                {offering.fields.subjectKey}
+            </TableCell>
+            <TableCell className="hidden md:table-cell">
+                {offering.fields.courseCode}
+            </TableCell>
+            <TableCell className="hidden md:table-cell">
+                {offering.fields.sectionCodeKey}
+            </TableCell>
+
+            {/* Mobile: Combined course information */}
+            <TableCell className="md:hidden">
+                <div className="flex flex-col">
+                    <span className="font-medium">
+                        {offering.fields.subjectKey} {offering.fields.courseCode}
+                    </span>
+                    <span className="text-sm text-muted-foreground">
+                        Section {offering.fields.sectionCodeKey}
+                    </span>
+                </div>
+            </TableCell>
+
+            {/* Professor */}
+            <TableCell>
+                <div className="flex flex-col md:block">
+                    <span>{offering.display.professorNameLast}, </span>
+                    <span>{offering.display.professorNameFirst}</span>
+                </div>
+            </TableCell>
+
+            {/* Status */}
+            <TableCell className="hidden md:table-cell">
+                {offering.display.offeringStatusName}
+            </TableCell>
+
+            {/* Actions */}
             <TableCell className="text-right">
-                <OfferingActions 
+                <OfferingActions
+                    professorKey={offering.fields.professorKey}
+                    hasSyllabus={offering.fields.statusKey !== "NOT_UPLOADED"}
                     selectDialogOption={selectDialogOption}
                     hovering={hovering}
                 />

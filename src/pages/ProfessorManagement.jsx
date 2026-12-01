@@ -13,7 +13,7 @@ function ProfessorManagement() {
     return (
         <div className="mx-auto w-full max-w-screen-2xl space-y-6 px-4 py-6">
             <h1 className="text-3xl font-bold tracking-tight">
-                Syllabus Storage
+                Professor Management
             </h1>
 
             
