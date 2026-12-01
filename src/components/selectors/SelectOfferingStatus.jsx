@@ -1,33 +1,14 @@
-import { getOfferingStatuses } from '@/firebase/functions';
-import { useEffect, useState } from "react";
+import { useOfferingStatuses } from "@/hooks/useOfferingStatuses";
 
 import ResourceSelect from "./ResourceSelect";
 
 
 function SelectOfferingStatus({ value, onValueChange, selectionMode = "required" }) {
-    // Component Logic
-    const [offeringStatuses, setOfferingStatuses] = useState([])
-    const [loading, setLoading] = useState(true)
-
-
-    useEffect (() => {
-        async function fetchOfferingStatuses() {
-            try {
-                const results = await getOfferingStatuses()
-                setOfferingStatuses(results.data)
-            } catch (error) {
-                console.error("Failed to fetch offering statuses:", error)
-            } finally {
-                setLoading(false)
-            }
-        }
-
-        fetchOfferingStatuses()
-    }, [])
+    const offeringStatuses = useOfferingStatuses();
 
     const items = offeringStatuses.map((status) => ({
-        value: status.id,
-        label: status.fields.name
+        value: status.value,
+        label: status.label
     }));
 
 
@@ -39,8 +20,6 @@ function SelectOfferingStatus({ value, onValueChange, selectionMode = "required"
             items={items}
             label="Offering Statuses"
             resourceName="status"
-            loading={loading}
-            loadingText="Loading Offering Statuses..."
             selectionMode={selectionMode}
         />
     )

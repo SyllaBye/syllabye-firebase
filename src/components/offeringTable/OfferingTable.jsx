@@ -1,5 +1,6 @@
 import { getOfferings } from "@/firebase/functions";
 import { useEffect, useState, useRef } from "react";
+import { useOfferingStatuses } from "@/hooks/useOfferingStatuses";
 
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell, TableFooter } from "@/shadcn/ui/table";
 import { Skeleton } from "@/shadcn/ui/skeleton";
@@ -17,6 +18,11 @@ function OfferingTable({filters = {}}) {
         subjectKey = null,
         professorKey = null
     } = filters
+
+    const offeringStatuses = useOfferingStatuses();
+    const selectedStatus = offeringStatuses.find(
+        status => status.value === statusKey
+    );
 
 
     // Component Logic
@@ -77,7 +83,7 @@ function OfferingTable({filters = {}}) {
             const results = await getOfferings({
                 cursor: currentCursor,
                 filters: {
-                    statusKey: statusKey,
+                    statusKeys: selectedStatus?.statusKeys ?? null,
                     semesterKey: semesterKey,
                     subjectKey: subjectKey,
                     professorKey: professorKey

@@ -20,7 +20,7 @@ exports.getOfferings = onCall(async (request) => {
     const {
         cursor = null,
         filters: {
-            statusKey = null,
+            statusKeys = null,
             semesterKey = null,
             subjectKey = null,
             professorKey = null
@@ -31,8 +31,8 @@ exports.getOfferings = onCall(async (request) => {
 
     // filter the offerings
     let query = db.collection("offerings")
-    if (statusKey != null) {
-        query = query.where("statusKey", "==", statusKey)
+    if (statusKeys != null && statusKeys.length > 0) {
+        query = query.where("statusKey", "in", statusKeys)
     }
     if (semesterKey != null) {
         query = query.where("semesterKey", "==", semesterKey)
