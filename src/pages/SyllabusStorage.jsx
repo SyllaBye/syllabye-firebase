@@ -1,91 +1,75 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 import { Button } from "@/shadcn/ui/button";
-import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/shadcn/ui/card"
-import { Label } from "@/shadcn/ui/label";
-import { Separator } from "@/shadcn/ui/separator";
+import { Card, CardContent, CardHeader } from "@/shadcn/ui/card"
+import { Filter, ChevronUp, ChevronDown } from "lucide-react";
 
+import { useRole } from "@/context/AuthContext";
 import OfferingFilters from "@/components/offeringTable/OfferingFilters";
-import SelectSemester from '@/components/selectors/SelectSemester';
-import SelectOfferingStatus from '@/components/selectors/SelectOfferingStatus';
-import SelectSubject from '@/components/selectors/SelectSubject';
-import SelectProfessor from '@/components/selectors/SelectProfessor';
 import OfferingTable from '@/components/offeringTable/OfferingTable';
 
 
-function SyllabusStorage() {
-    const [offeringStatusFilter, setOfferingStatusFilter] = useState(null)
-    const [semesterFilter, setSemesterFilter] = useState(null)
-    const [subjectFilter, setSubjectFilter] = useState(null)
-    const [professorFilter, setProfessorFilter] = useState(null)
 
+function SyllabusStorage() {
+    const { userDoc } = useRole()
+
+    const [displayFilters, setDisplayFilters] = useState(false)
+
+    const [filters, setFilters] = useState({
+        status: { value: null, label: null },
+        semester: { value: null, label: null },
+        subject: { value: null, label: null },
+        professor: { value: null, label: null }
+    });
+
+
+    useEffect(() => {
+        setDisplayFilters(userDoc?.data.activeAdmin === true)
+    }, [userDoc])
 
 
     return (
-        <div className="mx-auto w-full max-w-screen-2xl space-y-6 px-4 py-6">
+        <div className="mx-auto max-w-screen-2xl space-y-6 px-0 py-6 md:px-4 md:py-6">
             <h1 className="text-3xl font-bold tracking-tight">
                 Syllabus Storage
             </h1>
 
-            
-            <Card className="overflow-hidden">
-                <CardHeader className="pb-3">
-                    <CardTitle>Filter Offerings</CardTitle>
-                    <CardDescription>
-                        Narrow down offerings by status, semester, subject, or professor.
-                    </CardDescription>
-                </CardHeader>
-
-                <CardContent>
-                    <OfferingFilters 
-                        SelectOfferingStatus={
-                            <SelectOfferingStatus
-                                value={offeringStatusFilter}
-                                onValueChange={setOfferingStatusFilter}
-                                selectionMode='all'
-                            />
-                        }
-                        SelectSemester={
-                            <SelectSemester
-                                value={semesterFilter}
-                                onValueChange={setSemesterFilter}
-                                selectionMode='all'
-                            />
-                        }
-                        SelectSubject={
-                            <SelectSubject 
-                                value={subjectFilter}
-                                onValueChange={setSubjectFilter}
-                                selectionMode='all'
-                            />
-                        }
-                        SelectProfessor={
-                            <SelectProfessor
-                                value={professorFilter}
-                                onValueChange={setProfessorFilter}
-                                selectionMode='all'
-                                filterIsActive={true}
-                            />
-                        }
-                    />
-                </CardContent>
-                
-                <Separator />
-
-                <CardContent className="space-y-4 pt-6">
-                    <div>
-                        <CardTitle>Offerings</CardTitle>
-                        <CardDescription className="mt-1">
-                            Manage and review course offerings.
-                        </CardDescription>
+            <Card className="overflow-hidden py-0 rounded-none shadow-none md:rounded-xl md:pb-4">
+                <CardHeader className="py-3 gap-y-3 bg-muted/100 rounded-none md:rounded-t-xl">
+                    <div className="flex items-center justify-between">
+                        <span className="hidden md:inline text-muted-foreground">
+                            {[
+                                filters.status,
+                                filters.semester,
+                                filters.subject,
+                                filters.professor
+                            ].filter(filter => filter.value !== null).map(filter => filter.label).join(" · ") || "No filters applied"}
+                        </span>
+                        <Button
+                            variant="ghost"
+                            onClick={() => setDisplayFilters(prev => !prev)}
+                        >
+                            <Filter className="h-4 w-4" />
+                            Filters
+                            {displayFilters ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                        </Button>
                     </div>
 
+                    <div className={displayFilters ? "" : "hidden"}>
+                        <OfferingFilters 
+                            filters={filters}
+                            setFilters={setFilters}
+                        />
+                    </div>
+                </CardHeader>
+
+                <CardContent className="pt-0 px-0 md:px-4 md:pt-6">
                     <OfferingTable 
                         filters={{
-                            statusKey: offeringStatusFilter, 
-                            semesterKey: semesterFilter, 
-                            subjectKey: subjectFilter,
-                            professorKey: professorFilter
+                            statusKey: filters.status.value, 
+                            semesterKey: filters.semester.value, 
+                            subjectKey: filters.subject.value,
+                            professorKey: filters.professor.value
                         }}
                     />
                 </CardContent>

@@ -19,6 +19,7 @@ function SelectSubject({ value, onValueChange, selectionMode = "optional" }) {
         throw new Error(`Invalid selectionMode: ${selectionMode}`);
     }    
    
+
     // Component Logic
     const [subjects, setSubjects] = useState([])
     const [loading, setLoading] = useState(true)
@@ -60,12 +61,26 @@ function SelectSubject({ value, onValueChange, selectionMode = "optional" }) {
         placeholderText = `None`;
     }
 
+
+    // Make sure to return both the new value and its label IDK WTF IM DOING!!!!
+    function handleValueChange(selectedValue) {
+        if (selectedValue === null) {
+            onValueChange({value: null, label: placeholderText});
+            return;
+        }
+
+        const selectedSubject = subjects.find((subject) => subject.id === selectedValue);
+        const response = (selectedSubject ? { value: selectedSubject.id, label: selectedSubject.fields.name } : null);
+        onValueChange(response)
+    }
+
+
     // Render JSX
     return (
         <Combobox
             items={items}
             value={value}
-            onValueChange={onValueChange}
+            onValueChange={handleValueChange}
             filter={(subject, query) => {
                 const search = query.toLowerCase().trim()
                 return (
@@ -76,7 +91,7 @@ function SelectSubject({ value, onValueChange, selectionMode = "optional" }) {
             autoHighlight
         >
             <ComboboxInput 
-                className="h-10 w-64"
+                className="h-8! w-64!"
                 placeholder={placeholderText} 
                 showClear 
             />

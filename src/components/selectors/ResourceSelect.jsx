@@ -24,8 +24,9 @@ function ResourceSelect({
         throw new Error(`Invalid selectionMode: ${selectionMode}`);
     }
 
+
     // Component Logic
-    let specialOption = null;
+    let specialOption = {value: null, lable: null};
     let placeholderText = `Select a ${resourceName}`;
 
     if (selectionMode === "all") {
@@ -36,19 +37,25 @@ function ResourceSelect({
         placeholderText = "None";
     }
 
-    const selectItems = specialOption
-        ? [specialOption, ...items]
-        : items;
+    const selectItems = (specialOption ? [specialOption, ...items] : items);
+
+
+    // Make sure to return both the new value and its label 
+    function handleValueChange(selectedValue) {
+        const selectedItem = selectItems.find((item) => item.value === selectedValue);
+        onValueChange(selectedItem ?? null);
+    }
+
 
     // Render JSX
     return (
         <Select
             value={value}
-            onValueChange={onValueChange}
+            onValueChange={handleValueChange}
             disabled={loading}
             items={selectItems}
         >
-            <SelectTrigger className="data-[size=default]:h-10 w-64">
+            <SelectTrigger className="h-8! w-64!">
                 { loading ?
                     (
                         <div className="flex items-center gap-2">
@@ -67,7 +74,7 @@ function ResourceSelect({
 
                     {specialOption && (
                         <>
-                            <SelectItem value={null}>
+                            <SelectItem key={specialOption.value} value={specialOption.value}>
                                 {specialOption.label}
                             </SelectItem>
                             <SelectSeparator />

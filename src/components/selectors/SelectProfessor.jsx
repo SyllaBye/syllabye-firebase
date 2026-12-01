@@ -66,12 +66,26 @@ function SelectProfessor({ value, onValueChange, selectionMode = "optional", fil
         placeholderText = `None`;
     }
 
+    
+    // Make sure to return both the new value and its label IDK WTF IM DOING!!!!
+    function handleValueChange(selectedValue) {
+        if (selectedValue === null) {
+            onValueChange({value: null, label: placeholderText});
+            return;
+        }
+
+        const selectedProfessor = professors.find((professor) => professor.id === selectedValue);
+        const response = (selectedProfessor ? { value: selectedProfessor.id, label: `${selectedProfessor.fields.nameLast}, ${selectedProfessor.fields.nameFirst}` } : null);
+        onValueChange(response)
+    }
+
+
     // Render JSX
     return (
         <Combobox
             items={items}
             value={value}
-            onValueChange={onValueChange}
+            onValueChange={handleValueChange}
             filter={(professor, query) => {
                 const search = query.toLowerCase().trim()
                 const fullNameOption1 = `${professor.fields.nameLast}, ${professor.fields.nameFirst}`.toLowerCase()
@@ -85,7 +99,7 @@ function SelectProfessor({ value, onValueChange, selectionMode = "optional", fil
             autoHighlight
         >
             <ComboboxInput 
-                className="h-10 w-64"
+                className="h-8! w-64! font-normal!"
                 placeholder={placeholderText} 
                 showClear 
             />

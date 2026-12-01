@@ -9,7 +9,6 @@ import OfferingTableFooter from "./OfferingTableFooter";
 import OfferingDialog from "./dialogs/OfferingDialog";
 
 
-
 function OfferingTable({filters = {}}) {
     // Read Filters
     const {
@@ -44,10 +43,17 @@ function OfferingTable({filters = {}}) {
         setMatchCount(0)
         setCurrentPageIndex(0)
         
+        setLoading(true)
         setInitialLoading(true)
     }, [statusKey, semesterKey, subjectKey, professorKey])
 
     useEffect(() => {
+        // prevent us from attempting to load the initial page twice when "initialLoading" toggles
+        if (initialLoading !== true) {
+            return
+        }
+
+        // We may need to load more offerings for this page
         goToPage(currentPageIndex)
     }, [pageSize, initialLoading])
 
@@ -128,25 +134,37 @@ function OfferingTable({filters = {}}) {
     return (
         <>
             <div className="overflow-x-auto">
-                <Table className="w-full max-w-[1600px] min-w-[700px] border-collapse">
+                <Table className="w-full max-w-[1600px] border-collapse">
                     <colgroup>
-                        <col className="w-[12%]" />
-                        <col className="w-[12%]" />
-                        <col className="w-[12%]" />
-                        <col className="w-[12%]" />
-                        <col className="w-[calc(40%-180px)]" />
-                        <col className="w-[12%]" />
+                        {/* Desktop-only columns */}
+                        <col className="hidden md:table-column md:w-[12%]" />
+                        <col className="hidden md:table-column md:w-[12%]" />
+                        <col className="hidden md:table-column md:w-[12%]" />
+                        <col className="hidden md:table-column md:w-[12%]" />
+
+                        {/* Professor (desktop) / Course & Section (mobile) */}
+                        <col className="w-full md:w-[calc(40%-180px)]" />
+
+                        {/* Desktop-only Status */}
+                        <col className="hidden md:table-column md:w-[12%]" />
+
+                        {/* Actions (both layouts) */}
                         <col className="w-[180px]" />
                     </colgroup>
 
                     <TableHeader className="bg-muted/75">
                         <TableRow>
-                            <TableHead>Semester</TableHead>
-                            <TableHead>Subject</TableHead>
-                            <TableHead>Course Number</TableHead>
-                            <TableHead>Section</TableHead>
+                            {/* Desktop */}
+                            <TableHead className="hidden md:table-cell">Semester</TableHead>
+                            <TableHead className="hidden md:table-cell">Subject</TableHead>
+                            <TableHead className="hidden md:table-cell">Course Number</TableHead>
+                            <TableHead className="hidden md:table-cell">Section</TableHead>
+
+                            {/* Mobile */}
+                            <TableHead className="md:hidden">Course / Section</TableHead>
+
                             <TableHead>Professor</TableHead>
-                            <TableHead>Status</TableHead>
+                            <TableHead className="hidden md:table-cell">Status</TableHead>
                             <TableHead className="text-right">Actions</TableHead>
                         </TableRow>
                     </TableHeader>
@@ -167,10 +185,10 @@ function OfferingTable({filters = {}}) {
                                 <TableCell colSpan={7} className="h-32 text-center">
                                     <div className="flex flex-col items-center gap-2">
                                         <span className="font-medium">No offerings found</span>
-                                        <span className="text-sm text-muted-foreground">
-                                            No offerings match the selected filters.
-                                            Try adjusting or clearing your filters.
-                                        </span>
+                                        <div className="flex flex-col md:block">
+                                            <span className="text-sm text-muted-foreground">No offerings match the selected filters. </span>
+                                            <span className="text-sm text-muted-foreground">Try adjusting or clearing your filters.</span>
+                                        </div>
                                     </div>
                                 </TableCell>
                             </TableRow>
