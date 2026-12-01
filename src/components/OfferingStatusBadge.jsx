@@ -1,18 +1,24 @@
 import { Badge } from "@/shadcn/ui/badge";
+import { useRole } from "@/context/AuthContext";
 
 
 function OfferingStatusBadge({ status }) {
+    const { userDoc } = useRole();
+    const isAdmin = userDoc.data.activeAdmin === true;
+
     const statusConfig = {
         NOT_UPLOADED: {
             label: "Not Uploaded",
             className: "bg-muted text-muted-foreground"
         },
         PENDING_APPROVAL: {
-            label: "Pending Review",
-            className: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+            label: isAdmin ? "Pending Review" : "Uploaded",
+            className: isAdmin
+                ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                : "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300"
         },
         APPROVED: {
-            label: "Approved",
+            label: isAdmin ? "Approved" : "Uploaded",
             className: "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300"
         },
         DENIED: {
