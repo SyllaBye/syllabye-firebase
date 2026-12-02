@@ -29,7 +29,7 @@ function SyllabusStorage() {
 
 
     return (
-        <div className="mx-auto max-w-screen-2xl space-y-6 px-0 py-6 md:px-4 md:py-6">
+        <div className="mx-auto max-w-7xl space-y-6 px-0 py-6 md:px-4">
             <h1 className="text-3xl font-bold tracking-tight">
                 Syllabus Storage
             </h1>

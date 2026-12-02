@@ -28,7 +28,6 @@ function OfferingTable({filters = {}}) {
     // Component Logic
     const requestId = useRef(0)
 
-    const [initialLoading, setInitialLoading] = useState(true)   // True if the contents of a new query are still loading in
     const [loading, setLoading] = useState(true)                 // True if the contents of the current page are still loading in
 
     const [offerings, setOfferings] = useState([])               // All of the offerings for the matching the given filters we have saved so far            
@@ -49,16 +48,14 @@ function OfferingTable({filters = {}}) {
         setMatchCount(0)
         setCurrentPageIndex(0)
         
-        setLoading(true)
-        setInitialLoading(true)
+        goToPage(0, [], null)
     }, [statusKey, semesterKey, subjectKey, professorKey])
 
     useEffect(() => {
-        // We may need to load more offerings for this page
-        goToPage(currentPageIndex)
-    }, [pageSize, initialLoading])
+        goToPage(0, offerings, cursor)
+    }, [pageSize])
 
-    async function goToPage(targetPageIndex) {
+    async function goToPage(targetPageIndex = 0, offerings = offerings, cursor = cursor) {
         if (targetPageIndex < 0) {return} // invalid page index
 
         setCurrentPageIndex(targetPageIndex)
@@ -72,9 +69,7 @@ function OfferingTable({filters = {}}) {
             const fetchCount = (lastOfferingIndex + 1 - totalLoaded)
             await fetchOfferings(cursor, offerings, fetchCount)
         }
-        setInitialLoading(false)
     }
-
     async function fetchOfferings(currentCursor = null, prevOfferings = [], fetchCount = 10) {
         const currentRequestId = ++requestId.current
         setLoading(true)
@@ -135,19 +130,19 @@ function OfferingTable({filters = {}}) {
     return (
         <>
             <div className="overflow-x-auto">
-                <Table className="w-full max-w-[1600px] border-collapse">
+                <Table className="w-full border-collapse">
                     <colgroup>
                         {/* Desktop-only columns */}
-                        <col className="hidden md:table-column md:w-[12%]" />
-                        <col className="hidden md:table-column md:w-[12%]" />
-                        <col className="hidden md:table-column md:w-[12%]" />
-                        <col className="hidden md:table-column md:w-[12%]" />
+                        <col className="hidden lg:table-column lg:w-[12%]" />
+                        <col className="hidden lg:table-column lg:w-[12%]" />
+                        <col className="hidden lg:table-column lg:w-[12%]" />
+                        <col className="hidden lg:table-column lg:w-[12%]" />
 
                         {/* Professor (desktop) / Course & Section (mobile) */}
-                        <col className="w-full md:w-[calc(40%-180px)]" />
+                        <col className="w-full lg:w-[calc(40%-180px)]" />
 
-                        {/* Desktop-only Status */}
-                        <col className="hidden md:table-column md:w-[12%]" />
+                        {/* Status */}
+                        <col className="hidden sm:table-column sm:w-[12%]" />
 
                         {/* Actions (both layouts) */}
                         <col className="w-[180px]" />
@@ -156,16 +151,16 @@ function OfferingTable({filters = {}}) {
                     <TableHeader className="bg-muted/75">
                         <TableRow>
                             {/* Desktop */}
-                            <TableHead className="hidden md:table-cell">Semester</TableHead>
-                            <TableHead className="hidden md:table-cell">Subject</TableHead>
-                            <TableHead className="hidden md:table-cell">Course Number</TableHead>
-                            <TableHead className="hidden md:table-cell">Section</TableHead>
+                            <TableHead className="hidden lg:table-cell">Semester</TableHead>
+                            <TableHead className="hidden lg:table-cell">Subject</TableHead>
+                            <TableHead className="hidden lg:table-cell">Course Number</TableHead>
+                            <TableHead className="hidden lg:table-cell">Section</TableHead>
 
                             {/* Mobile */}
-                            <TableHead className="md:hidden">Course / Section</TableHead>
+                            <TableHead className="lg:hidden">Course / Section</TableHead>
 
                             <TableHead>Professor</TableHead>
-                            <TableHead className="hidden md:table-cell">Status</TableHead>
+                            <TableHead className="hidden sm:table-cell">Status</TableHead>
                             <TableHead className="text-right">Actions</TableHead>
                         </TableRow>
                     </TableHeader>
@@ -186,7 +181,7 @@ function OfferingTable({filters = {}}) {
                                 <TableCell colSpan={7} className="h-32 text-center">
                                     <div className="flex flex-col items-center gap-2">
                                         <span className="font-medium">No offerings found</span>
-                                        <div className="flex flex-col md:block">
+                                        <div className="flex flex-col lg:block">
                                             <span className="text-sm text-muted-foreground">No offerings match the selected filters. </span>
                                             <span className="text-sm text-muted-foreground">Try adjusting or clearing your filters.</span>
                                         </div>
@@ -213,7 +208,7 @@ function OfferingTable({filters = {}}) {
                             currentPageIndex={currentPageIndex}
                             totalPages={totalPages}
                             pageSize={pageSize}
-                            onPageChange={goToPage}
+                            onPageChange={(targetPageIndex) => goToPage(targetPageIndex, offerings, cursor)}
                             onPageSizeChange={(newPageSize) => {
                                 setPageSize(newPageSize)
                                 setCurrentPageIndex(0)
