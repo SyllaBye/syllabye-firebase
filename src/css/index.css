@@ -1,7 +1,6 @@
 @import url('https://fonts.googleapis.com/css2?family=Alumni+Sans+Collegiate+One&display=swap');
 
-@import "tailwindcss/theme";
-@import "tailwindcss/utilities";
+@import "tailwindcss"; /* This can break regular html component css */
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";

@@ -5,10 +5,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 
 
 function EmailReminderDialog({ offering, onClose }) {
-    function handleConfirm() {
-        // TODO: update Firestore as needed
-        onClose();
-    }
+
     
     return (
         <Dialog
@@ -17,28 +14,15 @@ function EmailReminderDialog({ offering, onClose }) {
         >
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>Title</DialogTitle>
-                    <DialogDescription>
-                        Description goes here.
+                    <DialogTitle>Send Email Reminder</DialogTitle>
+                    <DialogDescription className="block">
+                        Send a reminder email to the professor assigned to this course offering.
                     </DialogDescription>
                 </DialogHeader>
 
                 <div className="space-y-4">
-                    <p>Content goes here</p>
+                    <p>THIS FEATURE IS A WORK IN PROGRESS AND WILL BE COMPLETE BEFORE THE BEGINING OF SPRINT 2027</p>
                 </div>
-
-                <DialogFooter>
-                    <Button
-                        variant="outline"
-                        onClick={onClose}
-                    >
-                        Cancel
-                    </Button>
-
-                    <Button onClick={handleConfirm}>
-                        Confirm
-                    </Button>
-                </DialogFooter>
             </DialogContent>
         </Dialog>
     );
