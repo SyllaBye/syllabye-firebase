@@ -1,57 +1,72 @@
 import { Button } from "@/shadcn/ui/button";
 import { Mail, Upload, Eye, Pencil } from "lucide-react";
+import { useRole } from "@/context/AuthContext";
 
 
-function OfferingActions({ offering, onAction, hovering = false }) {
+function OfferingActions({ professorKey, hasSyllabus, selectDialogOption, hovering = false }) {
+    const { userDoc } = useRole()
+
+    const hasAdminAccess = ((userDoc?.data.activeAdmin) === true)
+    const hasProfessorAccess = (userDoc?.data.activeProfessor === true && userDoc?.id === professorKey)
+
     return (
-        <div className="
-            inline-flex w-fit items-center justify-end gap-1
-            rounded-lg border
-            bg-muted/10
-            p-1
-            transition-colors duration-200
-            group-hover:bg-muted
-        ">
-            <Button
-                variant={hovering ? "default" : "outline"}
-                size="icon"
-                className="transition-all duration-300 ease-in-out hover:scale-105"
-                title="Send reminder"
-                onClick={() => onAction("email", offering)}
-            >
-                <Mail className="h-4 w-4" />
-            </Button>
+        (hasAdminAccess || hasProfessorAccess) ? (
+            <div className="
+                inline-flex w-fit items-center justify-end gap-1
+                rounded-lg border
+                bg-muted/10
+                p-1
+                transition-colors duration-200
+                group-hover:bg-muted
+            ">
+                {/* Only admins can email */}
+                {hasAdminAccess && <Button
+                    variant={hovering ? "default" : "outline"}
+                    size="icon"
+                    className="transition-all duration-300 ease-in-out hover:scale-105"
+                    title="Send reminder"
+                    onClick={() => selectDialogOption("email")}
+                >
+                    <Mail className="h-4 w-4" />
+                </Button>}
 
-            <Button
-                variant={hovering ? "default" : "outline"}
-                size="icon"
-                className="transition-all duration-300 ease-in-out hover:scale-105"
-                title="Upload syllabus"
-                onClick={() => onAction("upload", offering)}
-            >
-                <Upload className="h-4 w-4" />
-            </Button>
+                <Button
+                    variant={hovering ? "default" : "outline"}
+                    size="icon"
+                    className="transition-all duration-300 ease-in-out hover:scale-105"
+                    title="Upload syllabus"
+                    onClick={() => selectDialogOption("upload")}
+                >
+                    <Upload className="h-4 w-4" />
+                </Button>
 
-            <Button
-                variant={hovering ? "default" : "outline"}
-                size="icon"
-                className="transition-all duration-300 ease-in-out hover:scale-105"
-                title="View syllabus"
-                onClick={() => onAction("view", offering)}
-            >
-                <Eye className="h-4 w-4" />
-            </Button>
+                <Button
+                    disabled={!hasSyllabus}
+                    variant={(hovering && hasSyllabus) ? "default" : "outline"}
+                    size="icon"
+                    className="transition-all duration-300 ease-in-out hover:scale-105"
+                    title="View syllabus"
+                    onClick={() => selectDialogOption("view")}
+                >
+                    <Eye className="h-4 w-4" />
+                </Button>
 
-            <Button
-                variant={hovering ? "default" : "outline"}
-                size="icon"
-                className="transition-all duration-300 ease-in-out hover:scale-105"
-                title="Edit offering"
-                onClick={() => onAction("edit", offering)}
-            >
-                <Pencil className="h-4 w-4" />
-            </Button>
-        </div>
+                {/* Only admins can edit */}
+                {hasAdminAccess && <Button
+                    variant={hovering ? "default" : "outline"}
+                    size="icon"
+                    className="transition-all duration-300 ease-in-out hover:scale-105"
+                    title="Edit offering"
+                    onClick={() => selectDialogOption("edit")}
+                >
+                    <Pencil className="h-4 w-4" />
+                </Button>}
+            </div>
+        ) : (
+            <div>
+                --
+            </div>
+        )
     );
 }
 

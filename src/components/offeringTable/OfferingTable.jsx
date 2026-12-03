@@ -1,5 +1,6 @@
 import { getOfferings } from "@/firebase/functions";
 import { useEffect, useState, useRef } from "react";
+import { useOfferingStatuses } from "@/hooks/useOfferingStatuses";
 
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell, TableFooter } from "@/shadcn/ui/table";
 import { Skeleton } from "@/shadcn/ui/skeleton";
@@ -7,7 +8,6 @@ import { Skeleton } from "@/shadcn/ui/skeleton";
 import OfferingTableRow from "./OfferingTableRow";
 import OfferingTableFooter from "./OfferingTableFooter";
 import OfferingDialog from "./dialogs/OfferingDialog";
-
 
 
 function OfferingTable({filters = {}}) {
@@ -18,6 +18,11 @@ function OfferingTable({filters = {}}) {
         subjectKey = null,
         professorKey = null
     } = filters
+
+    const offeringStatuses = useOfferingStatuses();
+    const selectedStatus = offeringStatuses.find(
+        status => status.value === statusKey
+    );
 
 
     // Component Logic
@@ -43,28 +48,28 @@ function OfferingTable({filters = {}}) {
         setMatchCount(0)
         setCurrentPageIndex(0)
         
-        fetchOfferings()
+        goToPage(0, [], null)
     }, [statusKey, semesterKey, subjectKey, professorKey])
 
+    useEffect(() => {
+        goToPage(0, offerings, cursor)
+    }, [pageSize])
 
-    async function goToPage(pageIndex) {
-        if (pageIndex < 0 || pageIndex >= totalPages) {
-            return // invalid page index
-        }
+    async function goToPage(targetPageIndex = 0, offerings = offerings, cursor = cursor) {
+        if (targetPageIndex < 0) {return} // invalid page index
+
+        setCurrentPageIndex(targetPageIndex)
 
         const totalLoaded = offerings.length
-        const firstOfferingIndex = pageIndex * pageSize
+        const firstOfferingIndex = targetPageIndex * pageSize
         const lastOfferingIndex = firstOfferingIndex + (pageSize - 1)
-
-        setCurrentPageIndex(pageIndex)
 
         if (lastOfferingIndex >= totalLoaded) // we need to query the database for more offerings
         {
-            const fetchCount = Math.min(lastOfferingIndex + 1 - totalLoaded, matchCount - totalLoaded)
+            const fetchCount = (lastOfferingIndex + 1 - totalLoaded)
             await fetchOfferings(cursor, offerings, fetchCount)
         }
     }
-
     async function fetchOfferings(currentCursor = null, prevOfferings = [], fetchCount = 10) {
         const currentRequestId = ++requestId.current
         setLoading(true)
@@ -73,7 +78,7 @@ function OfferingTable({filters = {}}) {
             const results = await getOfferings({
                 cursor: currentCursor,
                 filters: {
-                    statusKey: statusKey,
+                    statusKeys: selectedStatus?.statusKeys ?? null,
                     semesterKey: semesterKey,
                     subjectKey: subjectKey,
                     professorKey: professorKey
@@ -100,14 +105,23 @@ function OfferingTable({filters = {}}) {
     }
 
 
-    function openDialog(dialogOption, offering) {
+    function openDialog(dialogOption, offering, offeringIndex) {
         setActiveDialog({
             option: dialogOption,
-            offering: offering
+            offering: offering,
+            offeringIndex: offeringIndex
         })
     }
 
-    function closeDialog() {
+    function closeDialog(updatedOffering = null) {
+        // update the list of offerings if the dialog updated the offering
+        if (updatedOffering) {
+            let updatedOfferings = offerings
+            updatedOfferings[activeDialog.offeringIndex] = updatedOffering
+            setOfferings(updatedOfferings)
+        }
+
+        // close the dialog
         setActiveDialog(null)
     }
 
@@ -116,25 +130,37 @@ function OfferingTable({filters = {}}) {
     return (
         <>
             <div className="overflow-x-auto">
-                <Table className="w-full max-w-[1600px] min-w-[700px] border-collapse">
+                <Table className="w-full border-collapse">
                     <colgroup>
-                        <col className="w-[12%]" />
-                        <col className="w-[12%]" />
-                        <col className="w-[12%]" />
-                        <col className="w-[12%]" />
-                        <col className="w-[calc(40%-180px)]" />
-                        <col className="w-[12%]" />
+                        {/* Desktop-only columns */}
+                        <col className="hidden lg:table-column lg:w-[12%]" />
+                        <col className="hidden lg:table-column lg:w-[12%]" />
+                        <col className="hidden lg:table-column lg:w-[12%]" />
+                        <col className="hidden lg:table-column lg:w-[12%]" />
+
+                        {/* Professor (desktop) / Course & Section (mobile) */}
+                        <col className="w-full lg:w-[calc(40%-180px)]" />
+
+                        {/* Status */}
+                        <col className="hidden sm:table-column sm:w-[12%]" />
+
+                        {/* Actions (both layouts) */}
                         <col className="w-[180px]" />
                     </colgroup>
 
                     <TableHeader className="bg-muted/75">
                         <TableRow>
-                            <TableHead>Semester</TableHead>
-                            <TableHead>Subject</TableHead>
-                            <TableHead>Course Number</TableHead>
-                            <TableHead>Section</TableHead>
+                            {/* Desktop */}
+                            <TableHead className="hidden lg:table-cell">Semester</TableHead>
+                            <TableHead className="hidden lg:table-cell">Subject</TableHead>
+                            <TableHead className="hidden lg:table-cell">Course Number</TableHead>
+                            <TableHead className="hidden lg:table-cell">Section</TableHead>
+
+                            {/* Mobile */}
+                            <TableHead className="lg:hidden">Course / Section</TableHead>
+
                             <TableHead>Professor</TableHead>
-                            <TableHead>Status</TableHead>
+                            <TableHead className="hidden sm:table-cell">Status</TableHead>
                             <TableHead className="text-right">Actions</TableHead>
                         </TableRow>
                     </TableHeader>
@@ -155,19 +181,22 @@ function OfferingTable({filters = {}}) {
                                 <TableCell colSpan={7} className="h-32 text-center">
                                     <div className="flex flex-col items-center gap-2">
                                         <span className="font-medium">No offerings found</span>
-                                        <span className="text-sm text-muted-foreground">
-                                            No offerings match the selected filters.
-                                            Try adjusting or clearing your filters.
-                                        </span>
+                                        <div className="flex flex-col lg:block">
+                                            <span className="text-sm text-muted-foreground">No offerings match the selected filters. </span>
+                                            <span className="text-sm text-muted-foreground">Try adjusting or clearing your filters.</span>
+                                        </div>
                                     </div>
                                 </TableCell>
                             </TableRow>
                         ) : (
-                            offerings.slice((currentPageIndex * pageSize), ((currentPageIndex + 1) * pageSize)).map((offering) => (
+                            offerings.slice((currentPageIndex * pageSize), ((currentPageIndex + 1) * pageSize))
+                            .map((offering, index) => (
                                 <OfferingTableRow 
                                     key={offering.id}
                                     offering={offering}
-                                    onAction={openDialog}
+                                    selectDialogOption={(dialogOption) => (
+                                        openDialog(dialogOption, offering, ((currentPageIndex * pageSize) + index))
+                                    )}
                                 />
                             ))
                         )}
@@ -179,7 +208,7 @@ function OfferingTable({filters = {}}) {
                             currentPageIndex={currentPageIndex}
                             totalPages={totalPages}
                             pageSize={pageSize}
-                            onPageChange={goToPage}
+                            onPageChange={(targetPageIndex) => goToPage(targetPageIndex, offerings, cursor)}
                             onPageSizeChange={(newPageSize) => {
                                 setPageSize(newPageSize)
                                 setCurrentPageIndex(0)

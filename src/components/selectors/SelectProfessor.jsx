@@ -7,11 +7,18 @@ import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, 
 import { Skeleton } from "@/shadcn/ui/skeleton";
 
 
+
 // selectionMode: "all" | "optional"
 // "all"      - selecting the All option is allowed
 // "optional" - selecting None is allowed
 
-function SelectProfessor({ value, onValueChange, selectionMode = "optional", filterIsActive = true }) {
+function SelectProfessor({ 
+    value, 
+    onValueChange, 
+    selectionMode = "optional", 
+    filterIsActive = true,
+    className 
+}) {
     // Validate Props
     const validModes = ["all", "optional"];
 
@@ -40,12 +47,23 @@ function SelectProfessor({ value, onValueChange, selectionMode = "optional", fil
     }, [filterIsActive])
 
 
+    const sortedProfessors = useMemo(() => {
+        return [...professors].sort((a, b) => {
+            const lastNameComparison = a.fields.nameLast.localeCompare(b.fields.nameLast)
+            if (lastNameComparison !== 0) return lastNameComparison
+
+            const firstNameComparison = a.fields.nameFirst.localeCompare(b.fields.nameFirst)
+            if (firstNameComparison !== 0) return firstNameComparison
+
+            return a.fields.email.localeCompare(b.fields.email)
+        })
+    }, [professors])
     const items = useMemo( // Create Combobox items using professor UUIDs as values
-        () => ComboboxPrimitive.createItems(professors, {
+        () => ComboboxPrimitive.createItems(sortedProfessors, {
             getValue: (professor) => professor.id,
-            getLabel: (professor) => `${professor.fields.nameFirst} ${professor.fields.nameLast}`
+            getLabel: (professor) => `${professor.fields.nameLast}, ${professor.fields.nameFirst}`
         }),
-        [professors]
+        [sortedProfessors]
     )
 
     let placeholderText = ``;
@@ -55,25 +73,52 @@ function SelectProfessor({ value, onValueChange, selectionMode = "optional", fil
         placeholderText = `None`;
     }
 
+    
+    // Make sure to return both the new value and its label IDK WTF IM DOING!!!!
+    function handleValueChange(selectedValue) {
+        if (selectedValue === null) {
+            onValueChange({value: null, label: placeholderText, data: null});
+            return;
+        }
+
+        const selectedProfessor = professors.find((professor) => professor.id === selectedValue);
+        const response = (selectedProfessor ? 
+            { 
+                value: selectedProfessor.id,
+                label: `${selectedProfessor.fields.nameLast}, ${selectedProfessor.fields.nameFirst}`, 
+                data: {
+                    nameFirst: selectedProfessor.fields.nameFirst,
+                    nameLast: selectedProfessor.fields.nameLast,
+                    email: selectedProfessor.fields.email
+                } 
+            } 
+            : null
+        );
+        onValueChange(response)
+    }
+
+
     // Render JSX
     return (
         <Combobox
             items={items}
-            value={value}
-            onValueChange={onValueChange}
+            value={loading ? null : value}
+            onValueChange={handleValueChange}
             filter={(professor, query) => {
                 const search = query.toLowerCase().trim()
+                const fullNameOption1 = `${professor.fields.nameLast}, ${professor.fields.nameFirst}`.toLowerCase()
+                const fullNameOption2 = `${professor.fields.nameFirst} ${professor.fields.nameLast}`.toLowerCase()
                 return (
-                    professor.fields.nameFirst?.toLowerCase().includes(search) ||
-                    professor.fields.nameLast?.toLowerCase().includes(search) ||
+                    fullNameOption1.includes(search) ||
+                    fullNameOption2.includes(search) ||
                     professor.fields.email?.toLowerCase().includes(search)
                 )
             }}
             autoHighlight
         >
             <ComboboxInput 
-                className="h-10 w-64"
-                placeholder={placeholderText} 
+                className={`h-8 w-64 font-normal! ${className ?? ""}`}
+                placeholder={loading ? "Loading professors..." : placeholderText} 
                 showClear 
             />
 
@@ -99,7 +144,7 @@ function SelectProfessor({ value, onValueChange, selectionMode = "optional", fil
                                 >
                                     <div className="flex min-w-0 flex-col gap-0.5">
                                         <span className="font-medium">
-                                            {professor.fields.nameLast} {professor.fields.nameFirst}
+                                            {`${professor.fields.nameLast}, ${professor.fields.nameFirst}`}
                                         </span>
 
                                         <span className="truncate text-xs text-muted-foreground">

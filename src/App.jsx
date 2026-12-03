@@ -67,9 +67,7 @@ function App() {
                           }/>
 
                             <Route path="/app" element={
-                                <CheckAccess allowedRoles={["admin", "user"]}>
-                                    <AppLayout />
-                                </CheckAccess>
+                                <AppLayout />
                             }>
                                 <Route index element={<Navigate to="syllabus-storage" replace />} />
                                 <Route path="syllabus-storage" element={<SyllabusStorage />} />

@@ -65,6 +65,10 @@ function UploadSyllabusDialog({ offering, onClose }) {
 
             // If we made is this far, the upload was a success!
             setUploadStatus("success")
+            
+            // NOTE: Eventually, we may want to make it so that all updates have to come directly from Firebase rather than mutating local state, ensuring that the UI always reflects the source of truth.
+            offering.fields.statusKey = "PENDING_APPROVAL"
+            offering.display.offeringStatusName = "Pending Approval"
         } catch (error) { // this should never happen under normal circumstances!
             setErrorMessage({
                 main: "Upload failed",
@@ -122,11 +126,12 @@ function UploadSyllabusDialog({ offering, onClose }) {
         return (uploadStatus === "success" || (!selectedFile && !errorMessage))
     }
 
+
     return (
         <Dialog
             open={true}
             onOpenChange={() => {
-                if (allowOutsideClose()) onClose();
+                if (allowOutsideClose()) onClose(offering);
             }}
         >
             <DialogContent showCloseButton={allowOutsideClose()}>
@@ -142,9 +147,12 @@ function UploadSyllabusDialog({ offering, onClose }) {
                         + offering.display.courseName}
                         </DialogDescription>
                         <DialogDescription className="mt-0">
-                            {offering.display.semesterName + " | " 
-                            + offering.display.professorNameLast + ", "
-                            + offering.display.professorNameFirst}
+                            {offering.display.semesterName + " | "} 
+                            {offering.fields.professorKey == null ? (
+                                "Unassigned"
+                            ) : (
+                                offering.display.professorNameLast + ", " + offering.display.professorNameFirst
+                            )}
                         </DialogDescription>
                     </div>
                 </DialogHeader>
