@@ -147,7 +147,7 @@ function ViewSyllabusDialog({ offering, onClose }) {
                     <DialogFooter className="relative flex-row items-center justify-between h-10 p-3">
                         <div className="flex flex-1 justify-start">
                             <Button variant="outline" disabled={pageCount===0} onClick={handleDownload}>
-                                <Download />
+                                <Download data-icon="inline-start" />
                                 Download
                             </Button>
                         </div>

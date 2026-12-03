@@ -126,6 +126,7 @@ function UploadSyllabusDialog({ offering, onClose }) {
         return (uploadStatus === "success" || (!selectedFile && !errorMessage))
     }
 
+
     return (
         <Dialog
             open={true}
@@ -146,9 +147,12 @@ function UploadSyllabusDialog({ offering, onClose }) {
                         + offering.display.courseName}
                         </DialogDescription>
                         <DialogDescription className="mt-0">
-                            {offering.display.semesterName + " | " 
-                            + offering.display.professorNameLast + ", "
-                            + offering.display.professorNameFirst}
+                            {offering.display.semesterName + " | "} 
+                            {offering.fields.professorKey == null ? (
+                                "Unassigned"
+                            ) : (
+                                offering.display.professorNameLast + ", " + offering.display.professorNameFirst
+                            )}
                         </DialogDescription>
                     </div>
                 </DialogHeader>

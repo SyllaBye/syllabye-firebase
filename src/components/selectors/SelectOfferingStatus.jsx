@@ -20,6 +20,8 @@ function SelectOfferingStatus({ value, onValueChange, selectionMode = "required"
             items={items}
             label="Offering Statuses"
             resourceName="status"
+            loading={false /* No need for loading text since we don't query the server for offering statuses right now */}
+            loadingText="Loading Semesters..."
             selectionMode={selectionMode}
         />
     )
