@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 
 import { Button } from "@/shadcn/ui/button";
 import { Card, CardContent, CardHeader } from "@/shadcn/ui/card"
-import { Filter, ChevronUp, ChevronDown } from "lucide-react";
+import { Filter, ChevronUp, ChevronDown, Download } from "lucide-react";
 
 import { useRole } from "@/context/AuthContext";
 import OfferingFilters from "@/components/offeringTable/OfferingFilters";
@@ -12,6 +12,7 @@ import OfferingTable from '@/components/offeringTable/OfferingTable';
 
 function SyllabusStorage() {
     const { userDoc } = useRole()
+    const hasAdminAccess = ((userDoc?.data.activeAdmin) === true)
 
     const [displayFilters, setDisplayFilters] = useState(false)
 
@@ -24,8 +25,8 @@ function SyllabusStorage() {
 
 
     useEffect(() => {
-        setDisplayFilters(userDoc?.data.activeAdmin === true)
-    }, [userDoc])
+        setDisplayFilters(hasAdminAccess)
+    }, [hasAdminAccess])
 
 
     return (
@@ -37,14 +38,22 @@ function SyllabusStorage() {
             <Card className="overflow-hidden py-0 rounded-none shadow-none md:rounded-xl md:pb-4">
                 <CardHeader className="py-3 gap-y-3 bg-muted/100 rounded-none md:rounded-t-xl">
                     <div className="flex items-center justify-between">
-                        <span className="hidden md:inline text-muted-foreground">
-                            {[
-                                filters.status,
-                                filters.semester,
-                                filters.subject,
-                                filters.professor
-                            ].filter(filter => filter.value !== null).map(filter => filter.label).join(" · ") || "No filters applied"}
-                        </span>
+                        <div className="flex items-center gap-2">
+                            {hasAdminAccess && (
+                                <Button variant="outline">
+                                    <Download data-icon="inline-start" />
+                                    Download All Filtered
+                                </Button>
+                            )}
+                            <span className="hidden md:inline text-muted-foreground">
+                                {[
+                                    filters.status,
+                                    filters.semester,
+                                    filters.subject,
+                                    filters.professor
+                                ].filter(filter => filter.value !== null).map(filter => filter.label).join(" · ") || "No filters applied"}
+                            </span>
+                        </div>
                         <Button
                             variant="ghost"
                             onClick={() => setDisplayFilters(prev => !prev)}
