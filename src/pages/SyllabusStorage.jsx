@@ -32,7 +32,7 @@ function SyllabusStorage() {
             subject: { value: null, label: null },
             professor: {value: userDoc.id, label: `${userDoc.data.nameLast}, ${userDoc.data.nameFirst}`}
         })
-    }, [hasAdminAccess])
+    }, [userDoc])
 
 
     return (
