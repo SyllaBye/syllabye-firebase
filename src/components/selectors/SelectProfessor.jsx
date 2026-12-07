@@ -7,11 +7,18 @@ import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, 
 import { Skeleton } from "@/shadcn/ui/skeleton";
 
 
+
 // selectionMode: "all" | "optional"
 // "all"      - selecting the All option is allowed
 // "optional" - selecting None is allowed
 
-function SelectProfessor({ value, onValueChange, selectionMode = "optional", filterIsActive = true }) {
+function SelectProfessor({ 
+    value, 
+    onValueChange, 
+    selectionMode = "optional", 
+    filterIsActive = true,
+    className 
+}) {
     // Validate Props
     const validModes = ["all", "optional"];
 
@@ -70,12 +77,23 @@ function SelectProfessor({ value, onValueChange, selectionMode = "optional", fil
     // Make sure to return both the new value and its label IDK WTF IM DOING!!!!
     function handleValueChange(selectedValue) {
         if (selectedValue === null) {
-            onValueChange({value: null, label: placeholderText});
+            onValueChange({value: null, label: placeholderText, data: null});
             return;
         }
 
         const selectedProfessor = professors.find((professor) => professor.id === selectedValue);
-        const response = (selectedProfessor ? { value: selectedProfessor.id, label: `${selectedProfessor.fields.nameLast}, ${selectedProfessor.fields.nameFirst}` } : null);
+        const response = (selectedProfessor ? 
+            { 
+                value: selectedProfessor.id,
+                label: `${selectedProfessor.fields.nameLast}, ${selectedProfessor.fields.nameFirst}`, 
+                data: {
+                    nameFirst: selectedProfessor.fields.nameFirst,
+                    nameLast: selectedProfessor.fields.nameLast,
+                    email: selectedProfessor.fields.email
+                } 
+            } 
+            : null
+        );
         onValueChange(response)
     }
 
@@ -84,7 +102,7 @@ function SelectProfessor({ value, onValueChange, selectionMode = "optional", fil
     return (
         <Combobox
             items={items}
-            value={value}
+            value={loading ? null : value}
             onValueChange={handleValueChange}
             filter={(professor, query) => {
                 const search = query.toLowerCase().trim()
@@ -99,8 +117,8 @@ function SelectProfessor({ value, onValueChange, selectionMode = "optional", fil
             autoHighlight
         >
             <ComboboxInput 
-                className="h-8! w-64! font-normal!"
-                placeholder={placeholderText} 
+                className={`h-8 w-64 font-normal! ${className ?? ""}`}
+                placeholder={loading ? "Loading professors..." : placeholderText} 
                 showClear 
             />
 

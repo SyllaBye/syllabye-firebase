@@ -11,7 +11,12 @@ import { Skeleton } from "@/shadcn/ui/skeleton";
 // "all"      - selecting the All option is allowed
 // "optional" - selecting None is allowed
 
-function SelectSubject({ value, onValueChange, selectionMode = "optional" }) {
+function SelectSubject({ 
+    value, 
+    onValueChange, 
+    selectionMode = "optional",
+    className 
+}) {
     // Validate Props
     const validModes = ["all", "optional"];
 
@@ -79,7 +84,7 @@ function SelectSubject({ value, onValueChange, selectionMode = "optional" }) {
     return (
         <Combobox
             items={items}
-            value={value}
+            value={loading ? null : value}
             onValueChange={handleValueChange}
             filter={(subject, query) => {
                 const search = query.toLowerCase().trim()
@@ -91,8 +96,8 @@ function SelectSubject({ value, onValueChange, selectionMode = "optional" }) {
             autoHighlight
         >
             <ComboboxInput 
-                className="h-8! w-64!"
-                placeholder={placeholderText} 
+                className={`h-8 w-64 font-normal! ${className ?? ""}`}
+                placeholder={loading ? "Loading subjects..." : placeholderText} 
                 showClear 
             />
 
