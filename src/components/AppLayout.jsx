@@ -8,11 +8,11 @@ const pages = [
 ];
 
 function AppLayout() {
-    const { userDoc } = useRole()
+    const { role } = useRole();
 
     return (
         <div className="min-h-screen w-full">
-            {userDoc.data.activeAdmin === true && <header className="sticky top-0 z-50 border-b bg-background">
+            {role === "admin" && <header className="sticky top-0 z-50 border-b bg-background">
                 <nav className="flex items-center gap-2 p-3">
                     {pages.map((page) => (
                         <NavLink

@@ -6,6 +6,9 @@ export const getCourses = httpsCallable(functions, "firestoreOperations-getCours
 export const getOfferings = httpsCallable(functions, "firestoreOperations-getOfferings");
 export const getOfferingStatuses = httpsCallable(functions, "firestoreOperations-getOfferingStatuses");
 export const getProfessors = httpsCallable(functions, "firestoreOperations-getProfessors");
+export const createProfessor = httpsCallable(functions, "firestoreOperations-createProfessor");
+
+export const updateProfessor = httpsCallable(functions, "firestoreOperations-updateProfessor");
 export const getSectionCodes = httpsCallable(functions, "firestoreOperations-getSectionCodes");
 export const getSemesters = httpsCallable(functions, "firestoreOperations-getSemesters");
 export const getSubjects = httpsCallable(functions, "firestoreOperations-getSubjects");
