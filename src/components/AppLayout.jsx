@@ -1,3 +1,4 @@
+
 import { Outlet, NavLink } from "react-router-dom";
 import { useRole } from "@/context/AuthContext";
 
@@ -8,11 +9,11 @@ const pages = [
 ];
 
 function AppLayout() {
-    const { role } = useRole();
+    const { userDoc } = useRole()
 
     return (
         <div className="min-h-screen w-full">
-            {role === "admin" && <header className="sticky top-0 z-50 border-b bg-background">
+            {userDoc.data.activeAdmin === true && <header className="sticky top-0 z-50 border-b bg-background">
                 <nav className="flex items-center gap-2 p-3">
                     {pages.map((page) => (
                         <NavLink
