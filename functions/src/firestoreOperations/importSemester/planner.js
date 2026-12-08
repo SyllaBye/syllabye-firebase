@@ -1,4 +1,4 @@
-const { semesterId, semesterName, periodId, courseLookup, offeringLookup, } = require("./importLogic");
+const { semesterId, semesterName, periodId, courseIdentity, offeringIdentity, userIdentity } = require("./importLogic");
 
 // Status for newly created offerings; existing offerings keep theirs.
 const INITIAL_STATUS = "NOT_UPLOADED";
@@ -10,103 +10,104 @@ function buildPlan(rows, existing, newId) {
     const semester = rows[0].semester;
     const semesterKey = semesterId(semester);
 
-    const writes = {
-        semesters: [], periods: [], subjects: [], sectionCodes: [],
-        courses: [], users: [], offerings: [],
-    };
-
-    const known = {
-        periods: new Set(existing.periodIds),
-        subjects: new Set(existing.subjectIds),
-        sectionCodes: new Set(existing.sectionCodeIds),
-        users: new Map(existing.userIdsByEmail),
-        courses: new Map(existing.coursesByLookup),
-        offerings: new Map(existing.offeringIdsByLookup),
-    };
-
-    const ensure = (group, id, data) => {
-        if (!known[group].has(id)) {
-            known[group].add(id);
-            writes[group].push(create(id, data));
-        }
+    const state = {
+        newId,
+        writes: {
+            semesters: [], periods: [], subjects: [], sectionCodes: [],
+            courses: [], users: [], offerings: [],
+        },
+        known: {
+            periods: new Set(existing.periodIds),
+            subjects: new Set(existing.subjectIds),
+            sectionCodes: new Set(existing.sectionCodeIds),
+            users: new Map(existing.userIdsByIdentity),
+            courses: new Map(existing.coursesByIdentity),
+            offerings: new Map(existing.offeringIdsByIdentity),
+        },
     };
 
     if (!existing.semesterIds.has(semesterKey)) {
-        writes.semesters.push(create(semesterKey, { name: semesterName(semester) }));
+        state.writes.semesters.push(create(semesterKey, { name: semesterName(semester) }));
     }
 
     for (const row of rows) {
         const termKey = periodId(row.period);
-        ensure("periods", termKey, { name: row.period });
-        ensure("subjects", row.subject, { name: row.subject });   // placeholder name for Firestore
-        ensure("sectionCodes", row.section, {});
-
-        const courseKey = planCourse(row, known, writes, newId);
-        const professorKey = planUser(row, known, writes, newId);
-
-        const lookup = offeringLookup(courseKey, row.section);
-        const offering = {
-            semesterKey,
-            courseCode: row.courseCode,
-            subjectKey: row.subject,
-            sectionCodeKey: row.section,
-            termKey,
-            ...(professorKey && { professorKey }),
-        };
-
-        const existingId = known.offerings.get(lookup);
-        if (existingId) {
-            writes.offerings.push(update(existingId, offering));
-        } else {
-            const id = newId("offerings");
-            known.offerings.set(lookup, id);
-            writes.offerings.push(create(id, { ...offering, statusKey: INITIAL_STATUS }));
-        }
+        planReference(state, "periods", termKey, { name: row.period });
+        planReference(state, "subjects", row.subject, { name: row.subject });   // placeholder name
+        planReference(state, "sectionCodes", row.section, {});
+        planCourse(state, row);
+        const professorKey = planUser(state, row);
+        planOffering(state, row, { semesterKey, termKey, professorKey });
     }
 
-    return { writes, summary: summarize(writes) };
+    return { writes: state.writes, summary: summarize(state.writes) };
 }
 
-function planCourse(row, known, writes, newId) {
-    const lookup = courseLookup(row.subject, row.courseCode);
-    const course = known.courses.get(lookup);
+// For collections with readable IDs: create the document if it doesn't exist yet
+function planReference({ known, writes }, group, id, data) {
+    if (!known[group].has(id)) {
+        known[group].add(id);
+        writes[group].push(create(id, data));
+    }
+}
 
-    if (!course) {
+function planCourse({ known, writes, newId }, row) {
+    const course = { subjectKey: row.subject, courseCode: row.courseCode, name: row.courseName };
+    const identity = courseIdentity(course);
+    const existing = known.courses.get(identity);
+
+    if (!existing) {
         const id = newId("courses");
-        known.courses.set(lookup, { id, name: row.courseName });
-        writes.courses.push(create(id, {
-            courseCode: row.courseCode,
-            name: row.courseName,
-            subjectKey: row.subject,
-        }));
-        return id;
+        known.courses.set(identity, { id, name: course.name });
+        writes.courses.push(create(id, course));
+    } else if (existing.name !== course.name) {
+        known.courses.set(identity, { ...existing, name: course.name });
+        writes.courses.push(update(existing.id, { name: course.name }));
     }
-
-    if (course.name !== row.courseName) {
-        known.courses.set(lookup, { ...course, name: row.courseName });
-        writes.courses.push(update(course.id, { name: row.courseName }));
-    }
-    return course.id;
 }
 
 // Returns the professor's user ID, or null if the row has no professor.
-function planUser(row, known, writes, newId) {
+function planUser({ known, writes, newId }, row) {
     if (!row.email) {
         return null;
     }
-    const existingId = known.users.get(row.email);
-    if (existingId) {
-        return existingId;   // existing names are never overwritten
-    }
-    const id = newId("users");
-    known.users.set(row.email, id);
-    writes.users.push(create(id, {
+    const user = {
         activeProfessor: true,
         email: row.email,
         nameFirst: row.firstName,
         nameLast: row.lastName,
-    }));
+    };
+    const identity = userIdentity(user);
+    const existingId = known.users.get(identity);
+
+    if (existingId) {
+        return existingId;   // existing users are never changed
+    }
+    const id = newId("users");
+    known.users.set(identity, id);
+    writes.users.push(create(id, user));
     return id;
+}
+
+function planOffering({ known, writes, newId }, row, { semesterKey, termKey, professorKey }) {
+    const offering = {
+        semesterKey,
+        subjectKey: row.subject,
+        courseCode: row.courseCode,
+        sectionCodeKey: row.section,
+        termKey,
+        ...(professorKey && { professorKey }),
+    };
+    const identity = offeringIdentity(offering);
+    const existingId = known.offerings.get(identity);
+
+    if (existingId) {
+        writes.offerings.push(update(existingId, offering));
+    } else {
+        const id = newId("offerings");
+        known.offerings.set(identity, id);
+        writes.offerings.push(create(id, { ...offering, statusKey: INITIAL_STATUS }));
+    }
 }
 
 function summarize(writes) {
@@ -114,7 +115,7 @@ function summarize(writes) {
     return {
         ...Object.fromEntries(Object.entries(writes).map(([group, list]) =>
             [group, { create: count(list, "create"), update: count(list, "update") }])),
-        newSubjects: writes.subjects.map((w) => w.id),   // need names added by hand for new subjects
+        newSubjects: writes.subjects.map((w) => w.id),   // need names added by hand
     };
 }
 
