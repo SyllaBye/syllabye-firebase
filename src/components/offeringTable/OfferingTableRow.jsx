@@ -60,7 +60,8 @@ function OfferingTableRow({ offering, selectDialogOption }) {
                     <div className="flex flex-col xs:block">
                         <span>
                             {offering.display.professorNameLast.slice(0, MAX_CHARACTERS_IN_NAME)}
-                            {offering.display.professorNameLast.length > MAX_CHARACTERS_IN_NAME && "..."},
+                            {offering.display.professorNameLast.length > MAX_CHARACTERS_IN_NAME && "..."}
+                            {", "}
                         </span>
                         <span>
                             {offering.display.professorNameFirst.slice(0, MAX_CHARACTERS_IN_NAME)}
