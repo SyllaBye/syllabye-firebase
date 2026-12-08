@@ -6,6 +6,10 @@ const INITIAL_STATUS = "NOT_UPLOADED";
 const create = (id, data) => ({ action: "create", id, data });
 const update = (id, data) => ({ action: "update", id, data });
 
+/**
+ * Plans every write for one semester's CSV. Writes nothing.
+ * Per row: period, subject, section code, course, professor, offering.
+ */
 function buildPlan(rows, existing, newId) {
     const semester = rows[0].semester;
     const semesterKey = semesterId(semester);
@@ -43,7 +47,7 @@ function buildPlan(rows, existing, newId) {
     return { writes: state.writes, summary: summarize(state.writes) };
 }
 
-// For collections with readable IDs: create the document if it doesn't exist yet
+/** Creates a period, subject, or section code if missing. */
 function planReference({ known, writes }, group, id, data) {
     if (!known[group].has(id)) {
         known[group].add(id);
@@ -51,6 +55,7 @@ function planReference({ known, writes }, group, id, data) {
     }
 }
 
+/** Matched by subject + course number. Creates it, or updates the name. */
 function planCourse({ known, writes, newId }, row) {
     const course = { subjectKey: row.subject, courseCode: row.courseCode, name: row.courseName };
     const identity = courseIdentity(course);
@@ -66,7 +71,7 @@ function planCourse({ known, writes, newId }, row) {
     }
 }
 
-// Returns the professor's user ID, or null if the row has no professor.
+/** Matched by email. Creates new users; never changes existing ones. Returns the ID or null. */
 function planUser({ known, writes, newId }, row) {
     if (!row.email) {
         return null;
@@ -89,6 +94,7 @@ function planUser({ known, writes, newId }, row) {
     return id;
 }
 
+/** Matched by subject + course number + section. Updates keys, or creates with INITIAL_STATUS. */
 function planOffering({ known, writes, newId }, row, { semesterKey, termKey, professorKey }) {
     const offering = {
         semesterKey,
@@ -110,6 +116,7 @@ function planOffering({ known, writes, newId }, row, { semesterKey, termKey, pro
     }
 }
 
+/** Counts creates and updates; lists new subjects needing names. */
 function summarize(writes) {
     const count = (list, action) => list.filter((w) => w.action === action).length;
     return {
