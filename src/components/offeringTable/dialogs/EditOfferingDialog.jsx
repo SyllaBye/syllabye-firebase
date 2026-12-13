@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 
 import { Button } from "@/shadcn/ui/button";
@@ -10,6 +9,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 
 import SelectProfessor from "@/components/selectors/SelectProfessor";
 import OfferingStatusBadge from "@/components/OfferingStatusBadge";
+
+import { updateOffering, deleteOffering } from "@/firebase/functions";
 
 
 function EditOfferingDialog({ offering, onClose }) {
@@ -32,12 +33,18 @@ function EditOfferingDialog({ offering, onClose }) {
 
 
 
-    function handleDelete() {
+    async function handleDelete() {
         // TODO: Delete the offering in Firestore
+        await deleteOffering({ offeringId: offering.id })
         onClose()
     }
-    function handleSave() {
+    async function handleSave() {
         // TODO: Save offering changes to Firestore
+        await updateOffering({
+            offeringId: offering.id,
+            statusKey: selectedStatus,
+            professorKey: selectedProfessorKey
+        })
         onClose()
     }
 

@@ -1,6 +1,7 @@
 import { httpsCallable } from "firebase/functions";
 import { functions } from "./firebase";
 
+export const createSyllabusMetadata = httpsCallable(functions, "firestoreOperations-createSyllabusMetadata");
 
 export const getCourses = httpsCallable(functions, "firestoreOperations-getCourses");
 export const getOfferings = httpsCallable(functions, "firestoreOperations-getOfferings");
@@ -10,7 +11,8 @@ export const getSectionCodes = httpsCallable(functions, "firestoreOperations-get
 export const getSemesters = httpsCallable(functions, "firestoreOperations-getSemesters");
 export const getSubjects = httpsCallable(functions, "firestoreOperations-getSubjects");
 export const getSyllabusMetadata = httpsCallable(functions, "firestoreOperations-getSyllabusMetadata");
-
 export const resolveCurrentUser = httpsCallable(functions, "firestoreOperations-resolveCurrentUser");
 
-export const createSyllabusMetadata = httpsCallable(functions, "firestoreOperations-createSyllabusMetadata");
+export const updateOffering = httpsCallable(functions, "firestoreOperations-updateOffering");
+
+export const deleteOffering = httpsCallable(functions, "firestoreOperations-deleteOffering");
