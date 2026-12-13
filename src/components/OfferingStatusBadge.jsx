@@ -1,7 +1,6 @@
 import { Badge } from "@/shadcn/ui/badge";
 import { useRole } from "@/context/AuthContext";
 
-
 function OfferingStatusBadge({ status }) {
     const { userDoc } = useRole();
     const isAdmin = userDoc.data.activeAdmin === true;
@@ -36,7 +35,7 @@ function OfferingStatusBadge({ status }) {
 
     return (
         <Badge
-            className={`w-28 justify-center ${config.className}`}
+            className={`w-20 justify-center text-[10px] leading-tight sm:w-24 sm:text-xs md:w-28 md:text-sm ${config.className}`}
         >
             {config.label}
         </Badge>

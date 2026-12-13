@@ -26,7 +26,9 @@ function EditOfferingDialog({ offering, onClose }) {
     const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false)     // confirm the user wants to delete the offering
     const [deleteConfirmationText, setDeleteConfirmationText] = useState("")        // force extra deletion steps
 
-    const hasUnsavedChanges = (selectedProfessorKey !== offering.fields.professorKey || selectedStatus !== offering.fields.statusKey)
+    const [shakeDiscardButton, setShakeDiscardButton] = useState(false); // attempted close without saving or discarding changes
+
+    const hasUnsavedChanges = (selectedProfessorKey != offering.fields.professorKey || selectedStatus != offering.fields.statusKey)
 
 
 
@@ -48,14 +50,14 @@ function EditOfferingDialog({ offering, onClose }) {
             + offering.fields.sectionCodeKey;
 
         return (
-            <DialogContent className="sm:max-w-md!" showCloseButton={false}>
+            <DialogContent className="min-w-0 sm:max-w-lg" showCloseButton={false}>
                 <DialogHeader>
                     <DialogTitle>Delete Offering</DialogTitle>
                 </DialogHeader>
 
                 <div className="space-y-4">
                     <p className="text-sm text-muted-foreground">
-                        This action is permanent and cannot be undone. Deleting this offering will permanently remove it from Syllabye.
+                        This action is permanent and cannot be undone. Deleting this course offering will permanently remove it from SyllaBye.
                     </p>
 
                     <div className="flex items-center gap-2">
@@ -100,7 +102,7 @@ function EditOfferingDialog({ offering, onClose }) {
 
     function renderMainContent() {
         return (     
-            <DialogContent className="sm:max-w-lg" showCloseButton={!hasUnsavedChanges}>
+            <DialogContent className="sm:max-w-lg">
                 <DialogHeader>
                     <DialogTitle>{"Edit Offering (work in progress)"}</DialogTitle>
                     <div className="space-y-1">
@@ -241,13 +243,23 @@ function EditOfferingDialog({ offering, onClose }) {
 
                     <div className="flex items-center gap-2">
                         <Button
+                            className={`w-30 ${
+                                shakeDiscardButton
+                                    ? "animate-shake border-destructive text-destructive"
+                                    : ""
+                            }`}
                             variant="outline"
+                            onAnimationEnd={() => setShakeDiscardButton(false)}
                             onClick={() => onClose()}
                         >
                             {hasUnsavedChanges ? "Discard Changes" : "Cancel"}
                         </Button>
 
-                        <Button onClick={handleSave}>
+                        <Button
+                            className="w-30"
+                            disabled={!hasUnsavedChanges}
+                            onClick={handleSave}
+                        >
                             Save Changes
                         </Button>
                     </div>
@@ -259,9 +271,19 @@ function EditOfferingDialog({ offering, onClose }) {
     return (
         <Dialog
             open={true}
-            onOpenChange={ () => {
-                if (!hasUnsavedChanges) {
-                    onClose()
+            onOpenChange={(nextOpen) => {
+                if (nextOpen) return;
+
+                if (showDeleteConfirmation) {
+                    setDeleteConfirmationText("");
+                    setShowDeleteConfirmation(false);
+                    return;
+                }
+
+                if (hasUnsavedChanges) {
+                    setShakeDiscardButton(true);
+                } else {
+                    onClose();
                 }
             }}
         >
