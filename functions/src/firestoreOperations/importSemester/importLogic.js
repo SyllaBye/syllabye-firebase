@@ -20,7 +20,8 @@ const REQUIRED_FIELDS = Object.freeze([
 
 const INSTRUCTOR_FIELDS = Object.freeze(["lastName", "firstName", "email"]);
 
-// Reject if TERM doesn't include/has a typo for the season
+// Allowed seasons, in calendar order. Position sets the semester ID number
+// (SPRING = 1, SUMMER = 2, FALL = 3): only add new seasons at the end.
 const ALLOWED_SEASONS = Object.freeze(["SPRING", "SUMMER", "FALL"]);
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -54,7 +55,7 @@ function parseSemester(value) {
 }
 
 function semesterId(semester) {
-    return `${semester.year}_${ALLOWED_SEASONS.indexOf(semester.season) + 1}`
+    return `${semester.year}_${ALLOWED_SEASONS.indexOf(semester.season) + 1}`;
 }
 
 function semesterName(semester) {
@@ -70,10 +71,12 @@ function periodId(value) {
         .replace(/^-|-$/g, "");
 }
 
-// In-memory labels for finding docs with random IDs; not stored in Firestore.
-const courseLookup = (subjectKey, courseCode) => `${subjectKey}|${courseCode}`;
-const offeringLookup = (courseId, sectionCode) => `${courseId}|${sectionCode}`;
+// If what identifies a document changes, change it here only.
+const userIdentity = (user) => normalizeEmail(user.email);
+const courseIdentity = (course) => `${course.subjectKey}|${course.courseCode}`;
+const offeringIdentity = (offering) => `${offering.subjectKey}|${offering.courseCode}|${offering.sectionCodeKey}`;
 
+// Call normalizers here
 function normalizeRow(rawRow) {
     const get = (field) => rawRow[COLUMNS[field]];
     return {
@@ -111,6 +114,7 @@ const ERROR_RULES = [
     },
 ];
 
+// An import can still be ran if there's no warning, unlike with the errors
 const WARNING_RULES = [
     (_raw, row) => row.status && row.status.toLowerCase() !== "active"
         ? `STATUS is "${row.status}", not Active`
@@ -184,8 +188,9 @@ module.exports = {
     semesterId,
     semesterName,
     periodId,
-    courseLookup,
-    offeringLookup,
+    courseIdentity,
+    offeringIdentity,
+    userIdentity,
     // exported for unit tests
     parseSemester,
     normalizeSection,

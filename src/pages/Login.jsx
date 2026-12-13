@@ -24,7 +24,7 @@ function Login(){
                 return;
             }
             console.log("success")
-            nav("/home")
+            nav("/app")
         } catch (error) {
             console.log("error")
             setError(error.message)
@@ -33,7 +33,7 @@ function Login(){
 
     // Navigation functions
     function navigateToHome() {
-        nav("/home");
+        nav("/app");
     }
 
     function navigateToLogin() {

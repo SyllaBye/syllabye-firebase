@@ -26,7 +26,13 @@ function SyllabusStorage() {
 
     useEffect(() => {
         setDisplayFilters(hasAdminAccess)
-    }, [hasAdminAccess])
+        setFilters({
+            status: { value: null, label: null },
+            semester: { value: "2027_1", label: "Spring 2027"},
+            subject: { value: null, label: null },
+            professor: {value: userDoc.id, label: `${userDoc.data.nameLast}, ${userDoc.data.nameFirst}`}
+        })
+    }, [userDoc])
 
 
     return (

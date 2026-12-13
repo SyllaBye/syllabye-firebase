@@ -54,7 +54,7 @@ exports.importSemester = onRequest({ invoker: "private" }, async (req, res) => {
     }
 
     const plan = buildPlan(rows, existing, repository.newId);
-    
+
     const summary = {
         rowCount: rows.length,
         semester,
@@ -63,10 +63,10 @@ exports.importSemester = onRequest({ invoker: "private" }, async (req, res) => {
         warnings,
     };
 
-if (req.query.commit !== "true") {
-    res.status(200).json({ message: "Dry run: nothing was written. Add ?commit=true to import.", ...summary });
-    return;
-}
+    if (req.query.commit !== "true") {
+        res.status(200).json({ message: "Dry run: nothing was written. Add ?commit=true to import.", ...summary });
+        return;
+    }
 
     let result;
     try {

@@ -1,4 +1,4 @@
-const { courseLookup, offeringLookup } = require("./importLogic");
+const { courseIdentity, offeringIdentity, userIdentity } = require("./importLogic");
 
 const COLLECTIONS = Object.freeze({
     semesters: "semesters",
@@ -36,14 +36,11 @@ function createFirestoreRepository(db) {
             subjectIds: ids(subjects),
             sectionCodeIds: ids(sectionCodes),
             periodIds: ids(periods),
-            userIdsByEmail: new Map(users.docs.map((doc) =>
-                [String(doc.get("email") ?? "").trim().toLowerCase(), doc.id])),
-            coursesByLookup: new Map(courses.docs.map((doc) => [
-                courseLookup(doc.get("subjectKey"), doc.get("courseCode")),
-                { id: doc.id, name: doc.get("name") },
-            ])),
-            offeringIdsByLookup: new Map(offerings.docs.map((doc) =>
-                [offeringLookup(doc.get("courseKey"), doc.get("sectionCodeKey")), doc.id])),
+            userIdsByIdentity: new Map(users.docs.map((doc) => [userIdentity(doc.data()), doc.id])),
+            coursesByIdentity: new Map(courses.docs.map((doc) =>
+                [courseIdentity(doc.data()), { id: doc.id, name: doc.get("name") }])),
+            offeringIdsByIdentity: new Map(offerings.docs.map((doc) =>
+                [offeringIdentity(doc.data()), doc.id])),
         };
     }
 
