@@ -15,8 +15,8 @@ function UnauthorizedAccess(){
                    <h1>Unauthorized Access</h1>
                    <p>You are not authorized to access this page. If this is an error,
                        please contact website administrators.</p>
-                   <button className="nav-link" onClick={() => navigate("/home")}>
-                       Back to Home
+                   <button className="nav-link" onClick={() => navigate("/")}>
+                       Back to Login
                    </button>
                </div>
            </div>
