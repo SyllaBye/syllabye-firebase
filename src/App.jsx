@@ -1,4 +1,5 @@
 import './css/App.css';
+import { Toaster } from "@/shadcn/ui/sonner";
 import Home from './pages/home';
 import Login from './pages/Login';
 import About from './pages/About';
@@ -23,6 +24,8 @@ import ProfessorManagement from './pages/ProfessorManagement';
 function App() {
   return (
       <>
+            <Toaster />
+
           <AuthProvider>
               <ThemeProvider>
                   <BrowserRouter>
