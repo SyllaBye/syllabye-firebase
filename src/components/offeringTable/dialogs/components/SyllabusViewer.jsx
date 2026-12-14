@@ -3,6 +3,9 @@ import { useEffect, useRef, useState } from "react"
 import PdfViewer from "./PdfViewer"
 import DocxViewer from "./DocxViewer"
 
+import { Info } from "lucide-react"
+
+
 function SyllabusViewer({
     url,
     contentType,
@@ -24,15 +27,12 @@ function SyllabusViewer({
         let frameId
 
         const observer = new ResizeObserver((entries) => {
-            const { width, height } = entries[0].contentRect // we are only viewing one element, so only one entry
+            const { width, height } = entries[0].contentRect
 
             cancelAnimationFrame(frameId)
 
-            frameId = requestAnimationFrame(() => { // only update size state once per animation frame
-                setViewportSize({
-                    width: width,
-                    height: height
-                })
+            frameId = requestAnimationFrame(() => {
+                setViewportSize({ width, height })
             })
         })
 
@@ -53,22 +53,43 @@ function SyllabusViewer({
         onClick
     }
 
-    let viewer
+    // Render appropriate document viewer.
+    function renderViewer() {
+        let viewer
 
-    if (contentType === "application/pdf") {
-        viewer = <PdfViewer {...viewerProps} />
-    } else if (
-        contentType ===
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-    ) {
-        viewer = <DocxViewer {...viewerProps} />
-    } else {
-        return <p>Unsupported format: {contentType}</p>
+        if (contentType === "application/pdf") {
+            viewer = <PdfViewer {...viewerProps} />
+        } else if (
+            contentType ===
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        ) {
+            viewer = <DocxViewer {...viewerProps} />
+        } else {
+            return <p>Unsupported format: {contentType}</p>
+        }
+
+        return (
+            <>
+                {contentType !== "application/pdf" && (
+                    <div className="flex shrink-0 items-center gap-2 px-3 py-2 text-xs text-muted-foreground">
+                        <Info className="size-4 shrink-0" />
+                        Word document previews may not perfectly reflect the original formatting and layout.
+                    </div>
+                )}
+
+                <div
+                    className="h-0 min-h-0 flex-1 w-full"
+                    ref={viewportRef}
+                >
+                    {viewer}
+                </div>
+            </>
+        )
     }
 
     return (
-        <div className="h-full w-full overflow-hidden p-3" ref={viewportRef}>
-            {viewer}
+        <div className="flex h-full w-full flex-col overflow-hidden p-3">
+            {renderViewer()}
         </div>
     )
 }

@@ -134,7 +134,7 @@ function UploadSyllabusDialog({ offering, onClose }) {
                 if (allowOutsideClose()) onClose(offering);
             }}
         >
-            <DialogContent showCloseButton={allowOutsideClose()}>
+            <DialogContent className="sm:min-w-md overflow-hidden" showCloseButton={allowOutsideClose()}>
                 <DialogHeader>
                     <DialogTitle className="mb-0">
                         Upload Syllabus
@@ -157,14 +157,15 @@ function UploadSyllabusDialog({ offering, onClose }) {
                     </div>
                 </DialogHeader>
 
-                
-                <SyllabusUpload
-                    onFileSelect={handleFileSelect}
-                    maxFileSizeMB={MAX_FILE_SIZE_MB}
-                    status={uploadStatus}
-                />
+                <div className="max-w-full overflow-hidden">
+                    <SyllabusUpload
+                        onFileSelect={handleFileSelect}
+                        maxFileSizeMB={MAX_FILE_SIZE_MB}
+                        status={uploadStatus}
+                    />
+                </div>
 
-                <DialogFooter className="flex items-center justify-center h-10 p-3">
+                <DialogFooter className="flex items-center justify-center h-14 p-3">
                     {renderFooterContent()}
                 </DialogFooter>
             </DialogContent>

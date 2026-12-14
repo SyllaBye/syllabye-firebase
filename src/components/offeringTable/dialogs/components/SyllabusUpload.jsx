@@ -109,12 +109,12 @@ export default function FileUpload({
         }
         return (
             <div className="flex flex-col items-center justify-center box-border aspect-2/1 p-2 border bg-muted/50">
-                <div className="h-[60%] flex items-center justify-center">
-                    <div className="flex items-center justify-center p-2 gap-3 border-2 rounded-md bg-muted max-h-[80%]">
+                <div className="w-full h-[60%] flex items-center justify-center">
+                    <div className="flex items-center justify-center p-2 gap-3 border-2 rounded-md bg-muted w-[90%] max-h-[80%]">
                         <FileText className="size-10 text-muted-foreground" />
 
                         <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-medium max-w-70">
+                            <p className="truncate text-sm font-medium max-w-full">
                                 {selectedFile.name}
                             </p>
                             <p className="text-xs text-muted-foreground">
