@@ -1,64 +1,66 @@
-import {createContext, useContext, useEffect, useState} from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { getAuth } from "firebase/auth";
-import { doc, getDoc, getFirestore } from "firebase/firestore";
 
-import { resolveCurrentUser } from '@/firebase/functions';
+import { resolveCurrentUser } from "@/firebase/functions";
 
-
+const INITIAL_USER_DOC = {
+    id: null,
+    data: {},
+};
 
 const AuthContext = createContext({
-    userDoc: {id: null, data: {}},
-    role: null, 
-    loading: true
+    userDoc: INITIAL_USER_DOC,
+    loading: true,
 });
 
-// This code creates a React Authentication Context that makes a user's role available throughout the application
 export function AuthProvider({ children }) {
-    const [userDoc, setUserDoc] = useState({id: null, data: {}});
-    const [role, setRole] = useState(null);
+    const [userDoc, setUserDoc] = useState(INITIAL_USER_DOC);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
         const auth = getAuth();
-        const db = getFirestore();
+        let requestId = 0;
 
-        return auth.onAuthStateChanged(async (user) => {
+        const unsubscribe = auth.onAuthStateChanged(async (user) => {
+            const currentRequestId = ++requestId;
+
             setLoading(true);
-            setRole(null);
-            setUserDoc({ id: null, data: {} });
+            setUserDoc(INITIAL_USER_DOC);
 
-            if (user && user.emailVerified){
-                // set "userDoc" for modern console
-                try {
-                    const results = await resolveCurrentUser();
-                    setUserDoc(results.data);
-                } catch (error) {
-                    console.error("Error Resolving the Current User: ", error);
-                    setUserDoc({ id: null, data: {} });
-                }
-
-                // set "role" for legacy console
-                try{
-                    const snap = await getDoc(doc(db,"roles", user.email.toLowerCase()));
-                    setRole(snap.exists() ? snap.data().role : "user");
-                }
-                catch(err){
-                    console.log(err);
-                    setRole("user");
-                }
-            }
-            else{
-                setRole(null);
+            if (!user || !user.emailVerified) {
+                setLoading(false);
+                return;
             }
 
-            setLoading(false);
+            try {
+                const results = await resolveCurrentUser();
+
+                if (requestId === currentRequestId) {
+                    setUserDoc(results.data ?? INITIAL_USER_DOC);
+                }
+            } catch (error) {
+                if (requestId === currentRequestId) {
+                    console.error("Error resolving the current user:", error);
+                    setUserDoc(INITIAL_USER_DOC);
+                }
+            } finally {
+                if (requestId === currentRequestId) {
+                    setLoading(false);
+                }
+            }
         });
+
+        return () => {
+            requestId++;
+            unsubscribe();
+        };
     }, []);
+
     return (
-        <AuthContext.Provider value={{userDoc, role, loading}}>
+        <AuthContext.Provider value={{ userDoc, loading }}>
             {children}
         </AuthContext.Provider>
-    )
+    );
 }
 
-export const useRole = () => useContext(AuthContext);
+export const useAuth = () => useContext(AuthContext);

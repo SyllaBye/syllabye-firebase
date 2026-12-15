@@ -1,12 +1,22 @@
-import {Navigate} from "react-router-dom";
-import { useRole } from "../context/AuthContext";
+import { Navigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 
-// Simply checks if the user has access to the page and redirects them to the unauthorized access page
-export function CheckAccess({children, allowedRoles}) {
-    const { role, loading } = useRole();
+export function CheckAccess({ children, allowedRoles }) {
+    const { userDoc, loading } = useAuth();
+
     if (loading) return <div>Loading...</div>;
-    if (!role) return <Navigate to="/" replace/>;
-    if (!allowedRoles.includes(role)) return <Navigate to="/unauthorizedaccess" />;
+
+    const { id, data } = userDoc;
+
+    if (!id) return <Navigate to="/" replace />;
+
+    const hasAccess =
+        (allowedRoles.includes("admin") && data.activeAdmin) ||
+        (allowedRoles.includes("professor") && data.activeProfessor);
+
+    if (!hasAccess) {
+        return <Navigate to="/unauthorizedaccess" replace />;
+    }
 
     return children;
 }

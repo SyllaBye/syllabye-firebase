@@ -6,12 +6,17 @@ import { Badge } from "@/shadcn/ui/badge";
 import OfferingActions from "./OfferingActions";
 import OfferingStatusBadge from "@/components/OfferingStatusBadge";
 
-
-const MAX_CHARACTERS_IN_NAME = 15 // anyone with more than 20 characters in their first or last name is getting cut
+const MAX_CHARACTERS_IN_NAME = 15;
 
 function OfferingTableRow({ offering, selectDialogOption }) {
     const [hovering, setHovering] = useState(false);
 
+    const professorNameFirst = offering.display?.professorNameFirst ?? "";
+    const professorNameLast = offering.display?.professorNameLast ?? "";
+
+    const hasProfessor = Boolean(
+        professorNameFirst || professorNameLast,
+    );
 
     return (
         <TableRow
@@ -56,16 +61,16 @@ function OfferingTableRow({ offering, selectDialogOption }) {
 
             {/* Professor */}
             <TableCell>
-                {offering.fields.professorKey ? (
+                {hasProfessor ? (
                     <div className="flex flex-col xs:block">
                         <span>
-                            {offering.display.professorNameLast.slice(0, MAX_CHARACTERS_IN_NAME)}
-                            {offering.display.professorNameLast.length > MAX_CHARACTERS_IN_NAME && "..."}
-                            {", "}
+                            {professorNameLast.slice(0, MAX_CHARACTERS_IN_NAME)}
+                            {professorNameLast.length > MAX_CHARACTERS_IN_NAME && "..."}
+                            {professorNameLast ? ", " : ""}
                         </span>
                         <span>
-                            {offering.display.professorNameFirst.slice(0, MAX_CHARACTERS_IN_NAME)}
-                            {offering.display.professorNameFirst.length > MAX_CHARACTERS_IN_NAME && "..."}
+                            {professorNameFirst.slice(0, MAX_CHARACTERS_IN_NAME)}
+                            {professorNameFirst.length > MAX_CHARACTERS_IN_NAME && "..."}
                         </span>
                     </div>
                 ) : (
@@ -90,7 +95,7 @@ function OfferingTableRow({ offering, selectDialogOption }) {
                 />
             </TableCell>
         </TableRow>
-    )
+    );
 }
 
 export default OfferingTableRow;

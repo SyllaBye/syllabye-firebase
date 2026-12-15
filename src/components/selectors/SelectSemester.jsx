@@ -14,7 +14,7 @@ function SelectSemester({ value, onValueChange, selectionMode = "required" }) {
         async function fetchSemesters() {
             try {
                 const results = await getSemesters()
-                setSemesters(results.data)
+                setSemesters(results)
             } catch (error) {
                 console.error("Failed to fetch semesters:", error)
             } finally {
