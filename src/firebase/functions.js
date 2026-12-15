@@ -2,14 +2,15 @@ import { httpsCallable } from "firebase/functions";
 import { functions } from "./firebase";
 
 
-export const getCourses = httpsCallable(functions, "firestoreOperations-getCourses");
-export const getOfferings = httpsCallable(functions, "firestoreOperations-getOfferings");
-export const getOfferingStatuses = httpsCallable(functions, "firestoreOperations-getOfferingStatuses");
-export const getProfessors = httpsCallable(functions, "firestoreOperations-getProfessors");
-export const getSectionCodes = httpsCallable(functions, "firestoreOperations-getSectionCodes");
-export const getSemesters = httpsCallable(functions, "firestoreOperations-getSemesters");
-export const getSubjects = httpsCallable(functions, "firestoreOperations-getSubjects");
-export const getSyllabusMetadata = httpsCallable(functions, "firestoreOperations-getSyllabusMetadata");
+export { getOfferingsCount } from "./functions/getOfferingsCount";
+export { getCourses } from "./functions/getCourses";
+export { getOfferingStatuses } from "./functions/getOfferingStatuses";
+export { getSectionCodes } from "./functions/getSectionCodes";
+export { getSemesters } from "./functions/getSemesters";
+export { getSubjects } from "./functions/getSubjects";
+export { getSyllabusMetadata } from "./functions/getSyllabusMetadata";
+export { getProfessors } from "./functions/getProfessors";
+export { getOfferings } from "./functions/getOfferings";
 
 export const resolveCurrentUser = httpsCallable(functions, "firestoreOperations-resolveCurrentUser");
 
