@@ -12,10 +12,19 @@
     "node": "24"
   },
   "main": "src/index.js",
+  "imports": {
+    "#config/*": "./src/config/*",
+    "#utils/*": "./src/utils/*",
+    "#syllabus/*": "./src/syllabus/*",
+    "#firestoreOperations/*": "./src/firestoreOperations/*"
+  },
   "dependencies": {
+    "@google/genai": "^3.9.0",
     "csv-parse": "^7.0.3",
+    "file-type": "^22.3.0",
     "firebase-admin": "^13.6.0",
-    "firebase-functions": "^7.0.0"
+    "firebase-functions": "^7.0.0",
+    "pdf-lib": "^1.17.1"
   },
   "private": true
 }
