@@ -3,6 +3,8 @@ import { getStorage } from "firebase-admin/storage";
 import { PDFDocument } from "pdf-lib";
 import { scoreSyllabusAgainstOffering } from "./ai/scoreSyllabusAgainstOffering.js";
 import { GEMINI_API_KEY } from "#config/secrets.js";
+import { getServerConfig } from "#config/remoteConfig.js";
+
 
 
 const SUPPORTED_TYPES = new Set([
@@ -24,6 +26,16 @@ const SUPPORTED_TYPES = new Set([
  * @param {string} data.expectedOfferingData.sectionCode
  * @param {string} data.expectedOfferingData.professorNameFirst
  * @param {string} data.expectedOfferingData.professorNameLast
+ *
+ * @returns {Object} Response
+ * @returns {boolean} returns.success - Whether the request succeeded.
+ * @returns {Object} returns.results - Syllabus matching confidence scores.
+ * @returns {number} returns.results.subjectCodeMatches
+ * @returns {number} returns.results.courseCodeMatches
+ * @returns {number} returns.results.sectionCodeMatches
+ * @returns {number} returns.results.academicTermMatches
+ * @returns {number} returns.results.professorMatches
+ * @returns {number} returns.results.isSyllabus - Confidence that the document is a university course syllabus.
  */
 export const scoreSyllabusOfferingMatch = onCall(
     {
@@ -88,7 +100,8 @@ export const scoreSyllabusOfferingMatch = onCall(
             const firstPageBuffer = await extractFirstPage(buffer);
 
             // 7. Send the first page to the AI processing implementation
-            const results = await scoreSyllabusAgainstOffering(firstPageBuffer, "application/pdf", expectedOfferingData, GEMINI_API_KEY.value());
+            const { syllabusMatchingModel } = await getServerConfig(); // decide which gemini model to use
+            const results = await scoreSyllabusAgainstOffering(firstPageBuffer, "application/pdf", expectedOfferingData, GEMINI_API_KEY.value(), syllabusMatchingModel);
 
             // 8. Return the results to the client
             return {
