@@ -1,6 +1,9 @@
 import { onRequest } from "firebase-functions/v2/https";
-import { PDFDocument } from "pdf-lib";
+import { fileTypeFromBuffer } from "file-type";
+
 import { scoreSyllabusAgainstOffering } from "./ai/scoreSyllabusAgainstOffering.js";
+import { convertDocxToPdf } from "#utils/convertDocxToPdf.js";
+import { extractFirstPageFromPdf } from "#utils/extractFirstPageFromPdf.js";
 import { GEMINI_API_KEY } from "#config/secrets.js";
 
 
@@ -8,10 +11,11 @@ import { GEMINI_API_KEY } from "#config/secrets.js";
  * DEVELOPER TESTING ONLY — NOT FOR USE BY THE CLIENT OR END USERS.
  *
  * Tests syllabus matching against a specified Gemini model.
+ * Accepts PDF and DOCX documents, converting DOCX files to PDF before evaluation.
  * Intended for developers to evaluate model behavior and compare models.
  *
  * @param {Object} data
- * @param {string} data.fileBase64 - Base64-encoded PDF file.
+ * @param {string} data.fileBase64 - Base64-encoded PDF or DOCX file.
  * @param {Object} data.expectedOfferingData - Expected offering information.
  * @param {string} data.expectedOfferingData.academicTerm
  * @param {string} data.expectedOfferingData.subjectCode
@@ -42,6 +46,7 @@ export const testScoreSyllabusAgainstOffering = onRequest(
     async (request, response) => {
         const { fileBase64, expectedOfferingData, model } = request.body;
 
+        // 1. Validate the requested Gemini model and uploaded document.
         if (typeof model !== "string" || !model.trim()) {
             return response.status(400).json({
                 success: false,
@@ -49,9 +54,43 @@ export const testScoreSyllabusAgainstOffering = onRequest(
             });
         }
 
-        const buffer = Buffer.from(fileBase64, "base64");
-        const firstPageBuffer = await extractFirstPage(buffer);
+        if (typeof fileBase64 !== "string" || !fileBase64.trim()) {
+            return response.status(400).json({
+                success: false,
+                error: "A valid base64-encoded document is required.",
+            });
+        }
 
+        // 2. Decode the document and identify its file type.
+        const buffer = Buffer.from(fileBase64, "base64");
+        const fileType = await fileTypeFromBuffer(buffer);
+
+        let pdfBuffer;
+
+        if (fileType?.mime === "application/pdf") {
+            pdfBuffer = buffer;
+        } else if (fileType?.mime === "application/vnd.openxmlformats-officedocument.wordprocessingml.document") {
+            try {
+                pdfBuffer = await convertDocxToPdf(buffer);
+            } catch (error) {
+                console.error("Failed to convert DOCX to PDF:", error);
+
+                return response.status(500).json({
+                    success: false,
+                    error: "The uploaded DOCX document could not be converted to PDF.",
+                });
+            }
+        } else {
+            return response.status(400).json({
+                success: false,
+                error: "Only PDF and DOCX documents are supported.",
+            });
+        }
+
+        // 3. Extract the first page so both formats follow the same evaluation pipeline.
+        const firstPageBuffer = await extractFirstPageFromPdf(pdfBuffer);
+
+        // 4. Evaluate the syllabus against the expected offering using the selected model.
         const results = await scoreSyllabusAgainstOffering(
             firstPageBuffer,
             "application/pdf",
@@ -60,21 +99,11 @@ export const testScoreSyllabusAgainstOffering = onRequest(
             model.trim()
         );
 
-        response.json({
+        // 5. Return the evaluation results.
+        return response.json({
             success: true,
             model: model.trim(),
             results,
         });
     }
 );
-
-async function extractFirstPage(buffer) {
-    const sourcePdf = await PDFDocument.load(buffer);
-    const firstPagePdf = await PDFDocument.create();
-
-    const [firstPage] = await firstPagePdf.copyPages(sourcePdf, [0]);
-
-    firstPagePdf.addPage(firstPage);
-
-    return Buffer.from(await firstPagePdf.save());
-}

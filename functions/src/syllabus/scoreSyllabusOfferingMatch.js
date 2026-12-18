@@ -1,15 +1,15 @@
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getStorage } from "firebase-admin/storage";
-import { PDFDocument } from "pdf-lib";
 import { scoreSyllabusAgainstOffering } from "./ai/scoreSyllabusAgainstOffering.js";
+import { convertDocxToPdf } from "#utils/convertDocxToPdf.js";
+import { extractFirstPageFromPdf } from "#utils/extractFirstPageFromPdf.js";
 import { GEMINI_API_KEY } from "#config/secrets.js";
 import { getServerConfig } from "#config/remoteConfig.js";
 
 
-
 const SUPPORTED_TYPES = new Set([
-  "application/pdf",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/pdf",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 ]);
 
 /**
@@ -44,22 +44,31 @@ export const scoreSyllabusOfferingMatch = onCall(
         secrets: [GEMINI_API_KEY],
     },
     async (request) => {
-        // 1. Require authentication
+        // 1. Require authentication.
         const authId = request.auth?.uid;
+
         if (!authId) {
-            throw new HttpsError("unauthenticated", "Unauthorized: No auth ID found in request")
+            throw new HttpsError(
+                "unauthenticated",
+                "Unauthorized: No auth ID found in request."
+            );
         }
 
-        // 2. Validate the request data
+        // 2. Validate the request data.
         const { offeringId, syllabusId, expectedOfferingData } = request.data ?? {};
 
-        if (typeof offeringId !== "string" || !offeringId.trim() ||
+        if (
+            typeof offeringId !== "string" || !offeringId.trim() ||
             typeof syllabusId !== "string" || !syllabusId.trim() ||
-            !expectedOfferingData) {
-            throw new HttpsError("invalid-argument", "Provide valid offeringId, syllabusId, and expectedOfferingData.");
+            !expectedOfferingData
+        ) {
+            throw new HttpsError(
+                "invalid-argument",
+                "Provide valid offeringId, syllabusId, and expectedOfferingData."
+            );
         }
 
-        // 3. Validate expected offering information
+        // 3. Validate expected offering information.
         const requiredOfferingFields = [
             "academicTerm",
             "subjectCode",
@@ -69,14 +78,24 @@ export const scoreSyllabusOfferingMatch = onCall(
             "professorNameLast",
         ];
 
-        if (typeof expectedOfferingData !== "object" || Array.isArray(expectedOfferingData) ||
-            requiredOfferingFields.some(field => typeof expectedOfferingData[field] !== "string" || !expectedOfferingData[field].trim())) {
-            throw new HttpsError("invalid-argument", "Missing or invalid expected offering data.");
+        if (
+            typeof expectedOfferingData !== "object" ||
+            Array.isArray(expectedOfferingData) ||
+            requiredOfferingFields.some(
+                field =>
+                    typeof expectedOfferingData[field] !== "string" ||
+                    !expectedOfferingData[field].trim()
+            )
+        ) {
+            throw new HttpsError(
+                "invalid-argument",
+                "Missing or invalid expected offering data."
+            );
         }
 
         const storagePath = `offerings/${offeringId}/${syllabusId}`;
 
-        // 4. Retrieve the document from Firebase Storage
+        // 4. Retrieve the document from Firebase Storage.
         const file = getStorage().bucket().file(storagePath);
 
         let metadata;
@@ -84,43 +103,57 @@ export const scoreSyllabusOfferingMatch = onCall(
         try {
             [metadata] = await file.getMetadata();
         } catch {
-            throw new HttpsError("not-found","Syllabus document not found.");
+            throw new HttpsError("not-found", "Syllabus document not found.");
         }
 
-        // 5. Validate the document type
+        // 5. Validate the document type.
         if (!SUPPORTED_TYPES.has(metadata.contentType)) {
-            throw new HttpsError("invalid-argument", "Only PDF and DOCX documents are currently supported.");
+            throw new HttpsError(
+                "invalid-argument",
+                "Only PDF and DOCX documents are currently supported."
+            );
         }
 
-        // 6. Download the document
+        // 6. Download the document.
         const [buffer] = await file.download();
-        const contentType = metadata.contentType;
 
-        if (contentType === "application/pdf") {
-            const firstPageBuffer = await extractFirstPage(buffer);
+        // 7. Convert DOCX documents to PDF.
+        let pdfBuffer = buffer;
 
-            // 7. Send the first page to the AI processing implementation
-            const { syllabusMatchingModel } = await getServerConfig(); // decide which gemini model to use
-            const results = await scoreSyllabusAgainstOffering(firstPageBuffer, "application/pdf", expectedOfferingData, GEMINI_API_KEY.value(), syllabusMatchingModel);
+        if (
+            metadata.contentType ===
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        ) {
+            try {
+                pdfBuffer = await convertDocxToPdf(buffer);
+            } catch (error) {
+                console.error("Failed to convert DOCX to PDF:", error);
 
-            // 8. Return the results to the client
-            return {
-                success: true,
-                results,
-            };
-        } else {
-            // TODO: Convert DOCX to PDF, then extract its first page.
+                throw new HttpsError(
+                    "internal",
+                    "Failed to convert the uploaded document to PDF."
+                );
+            }
         }
+
+        // 8. Extract the first page of the PDF.
+        const firstPageBuffer = await extractFirstPageFromPdf(pdfBuffer);
+
+        // 9. Send the first page to the AI processing implementation.
+        const { syllabusMatchingModel } = await getServerConfig();
+
+        const results = await scoreSyllabusAgainstOffering(
+            firstPageBuffer,
+            "application/pdf",
+            expectedOfferingData,
+            GEMINI_API_KEY.value(),
+            syllabusMatchingModel
+        );
+
+        // 10. Return the results to the client.
+        return {
+            success: true,
+            results,
+        };
     }
 );
-
-async function extractFirstPage(buffer) {
-    const sourcePdf = await PDFDocument.load(buffer);
-    const firstPagePdf = await PDFDocument.create();
-
-    const [firstPage] = await firstPagePdf.copyPages(sourcePdf, [0]);
-
-    firstPagePdf.addPage(firstPage);
-
-    return Buffer.from(await firstPagePdf.save());
-}

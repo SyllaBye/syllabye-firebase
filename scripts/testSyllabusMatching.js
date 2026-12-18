@@ -229,23 +229,22 @@ function loadCases() {
             fs.readFileSync(casePath, "utf8")
         );
 
-        // Find the one PDF regardless of its filename.
-        const pdfFiles = fs.readdirSync(directory).filter(file =>
-            file.toLowerCase().endsWith(".pdf")
+        // Find the one supported document (PDF or DOCX), regardless of its filename.
+        const documentFiles = fs.readdirSync(directory).filter(file =>
+            /\.(pdf|docx)$/i.test(file)
         );
 
-        if (pdfFiles.length !== 1) {
+        if (documentFiles.length !== 1) {
             throw new Error(
-                `${caseName}: expected exactly one PDF, found ${pdfFiles.length}.`
+                `${caseName}: expected exactly one PDF or DOCX file, found ${documentFiles.length}.`
             );
         }
 
-        const fileBuffer = fs.readFileSync(
-            path.join(directory, pdfFiles[0])
-        );
+        const documentPath = path.join(directory, documentFiles[0]);
+        const fileBuffer = fs.readFileSync(documentPath);
 
         if (!fileBuffer.length) {
-            throw new Error(`${caseName}: PDF is empty.`);
+            throw new Error(`${caseName}: document is empty.`);
         }
 
         const isSyllabus = caseData.isSyllabus !== false;
@@ -908,10 +907,27 @@ function writeReport(results, errors, totalPlannedTests) {
         ])
     );
 
+    // API failures are stored on individual results by runTest().
+    // Include them in the report's top-level errors as well.
+    const requestErrors = results
+        .filter(result => result.error)
+        .map(result => ({
+            caseName: result.caseName,
+            testType: result.testType,
+            error: result.error,
+        }));
+
+    const allErrors = [...errors, ...requestErrors];
+    const failedCases = new Set(
+        allErrors.map(error => error.caseName)
+    ).size;
+
     const summary = {
         completedTests: results.length,
+        successfulTests: results.length - requestErrors.length,
+        failedTests: requestErrors.length,
         plannedTests: totalPlannedTests,
-        failedCases: errors.length,
+        failedCases,
         questions,
     };
 
@@ -929,7 +945,7 @@ function writeReport(results, errors, totalPlannedTests) {
         },
         summary,
         results,
-        errors,
+        errors: allErrors,
     };
 
     fs.writeFileSync(
@@ -1018,8 +1034,10 @@ async function main() {
     console.log("\nSummary");
     console.log("-------");
     console.log(`Completed tests: ${report.summary.completedTests}`);
-    console.log(`Planned tests:   ${report.summary.plannedTests}`);
-    console.log(`Failed cases:    ${report.summary.failedCases}`);
+    console.log(`Successful tests: ${report.summary.successfulTests}`);
+    console.log(`Failed tests:     ${report.summary.failedTests}`);
+    console.log(`Planned tests:    ${report.summary.plannedTests}`);
+    console.log(`Failed cases:     ${report.summary.failedCases}`);
 
     console.log(
         "\nQuestion                    Expected +   Expected -   Error rate       Ambiguity rate"
@@ -1045,6 +1063,7 @@ async function main() {
     console.log(`\nReport: ${REPORT_PATH}`);
 
     if (
+        report.summary.failedTests > 0 ||
         errors.length ||
         Object.values(report.summary.questions).some(
             stats => stats.errors > 0 || stats.ambiguous > 0

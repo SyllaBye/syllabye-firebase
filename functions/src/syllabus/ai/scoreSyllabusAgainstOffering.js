@@ -58,6 +58,7 @@ async function scoreSyllabusAgainstOffering(buffer, contentType, expectedOfferin
                 - The underlying letters of the subject code must match exactly and in the exact order.
                 - Treat differences in capitalization, spacing, or punctuation as equivalent when the underlying letters are the same.
                 - Ignore any non-alphanumeric characters immediately surrounding the subject code.
+                - Ignore subject codes that are a part of prerequisites, co-requisites, or other courses that are not the target course offering.
             `,
         },
 
@@ -75,6 +76,7 @@ async function scoreSyllabusAgainstOffering(buffer, contentType, expectedOfferin
                 - The underlying characters of the course code must match exactly and in the exact order.
                 - Treat differences in capitalization, spacing, or punctuation as equivalent when the underlying characters are the same.
                 - Ignore any non-alphanumeric characters immediately surrounding the course code.
+                - Ignore course codes that are a part of prerequisites, co-requisites, or other courses that are not the target course offering.
             `,
         },
 
