@@ -4,14 +4,14 @@ import { Button } from "@/shadcn/ui/button";
 import { Card, CardContent, CardHeader } from "@/shadcn/ui/card"
 import { Filter, ChevronUp, ChevronDown, Download } from "lucide-react";
 
-import { useRole } from "@/context/AuthContext";
+import { useAuth } from "@/context/AuthContext";
 import OfferingFilters from "@/components/offeringTable/OfferingFilters";
 import OfferingTable from '@/components/offeringTable/OfferingTable';
 
 
 
 function SyllabusStorage() {
-    const { userDoc } = useRole()
+    const { userDoc } = useAuth()
     const hasAdminAccess = ((userDoc?.data.activeAdmin) === true)
 
     const [displayFilters, setDisplayFilters] = useState(false)

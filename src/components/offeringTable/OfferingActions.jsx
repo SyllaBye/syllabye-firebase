@@ -1,10 +1,10 @@
 import { Button } from "@/shadcn/ui/button";
 import { Mail, Upload, Eye, Pencil } from "lucide-react";
-import { useRole } from "@/context/AuthContext";
+import { useAuth } from "@/context/AuthContext";
 
 
 function OfferingActions({ professorKey, hasSyllabus, selectDialogOption, hovering = false }) {
-    const { userDoc } = useRole()
+    const { userDoc } = useAuth()
 
     const hasAdminAccess = ((userDoc?.data.activeAdmin) === true)
     const hasProfessorAccess = (userDoc?.data.activeProfessor === true && userDoc?.id === professorKey)
