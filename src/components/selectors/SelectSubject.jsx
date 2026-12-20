@@ -1,7 +1,7 @@
-import { getSubjects } from '@/firebase/functions';
-import { useEffect, useState, useMemo } from "react";
-
+import { useMemo } from "react";
 import { Combobox as ComboboxPrimitive } from "@base-ui/react"; 
+
+import { useSubjects } from "@/firebase/hooks";
 
 import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList } from "@/shadcn/ui/combobox"
 import { Skeleton } from "@/shadcn/ui/skeleton";
@@ -23,28 +23,9 @@ function SelectSubject({
     if (!validModes.includes(selectionMode)) {
         throw new Error(`Invalid selectionMode: ${selectionMode}`);
     }    
-   
 
     // Component Logic
-    const [subjects, setSubjects] = useState([])
-    const [loading, setLoading] = useState(true)
-
-
-    useEffect (() => {
-        async function fetchSubjects() {
-            try {
-                const results = await getSubjects()
-                setSubjects(results.data)
-            } catch (error) {
-                console.error("Failed to fetch subjects:", error)
-            } finally {
-                setLoading(false)
-            }
-        }
-
-        fetchSubjects()
-    }, [])
-
+    const { subjects, isLoading: loading } = useSubjects();
 
     const sortedSubjects = useMemo(() => {
         return [...subjects].sort((a, b) => {

@@ -1,6 +1,5 @@
 import { Outlet, NavLink } from "react-router-dom";
-import { useRole } from "@/context/AuthContext";
-
+import { useAuth } from "@/context/AuthContext";
 
 const pages = [
     { name: "Syllabus Storage", path: "syllabus-storage" },
@@ -8,7 +7,7 @@ const pages = [
 ];
 
 function AppLayout() {
-    const { userDoc } = useRole()
+    const { userDoc } = useAuth();
 
     return (
         <div className="min-h-screen w-full">
@@ -38,6 +37,5 @@ function AppLayout() {
         </div>
     );
 }
-
 
 export default AppLayout;

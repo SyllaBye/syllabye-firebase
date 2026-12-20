@@ -1,7 +1,7 @@
-import { getProfessors } from '@/firebase/functions';
-import { useEffect, useState, useMemo } from "react";
-
+import { useMemo } from "react";
 import { Combobox as ComboboxPrimitive } from "@base-ui/react"; 
+
+import { useProfessors } from "@/firebase/hooks";
 
 import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList } from "@/shadcn/ui/combobox"
 import { Skeleton } from "@/shadcn/ui/skeleton";
@@ -27,24 +27,9 @@ function SelectProfessor({
     }    
    
     // Component Logic
-    const [professors, setProfessors] = useState([])
-    const [loading, setLoading] = useState(true)
-
-
-    useEffect (() => {
-        async function fetchProfessors() {
-            try {
-                const results = await getProfessors({isActive: filterIsActive})
-                setProfessors(results.data)
-            } catch (error) {
-                console.error("Failed to fetch professors:", error)
-            } finally {
-                setLoading(false)
-            }
-        }
-
-        fetchProfessors()
-    }, [filterIsActive])
+    const { professors, isLoading: loading } = useProfessors({
+        isActive: filterIsActive
+    });
 
 
     const sortedProfessors = useMemo(() => {

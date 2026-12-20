@@ -1,8 +1,8 @@
 import { Badge } from "@/shadcn/ui/badge";
-import { useRole } from "@/context/AuthContext";
+import { useAuth } from "@/context/AuthContext";
 
 function OfferingStatusBadge({ status }) {
-    const { userDoc } = useRole();
+    const { userDoc } = useAuth();
     const isAdmin = userDoc.data.activeAdmin === true;
 
     const statusConfig = {
