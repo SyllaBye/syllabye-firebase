@@ -14,3 +14,5 @@ export const getSyllabusMetadata = httpsCallable(functions, "firestoreOperations
 export const resolveCurrentUser = httpsCallable(functions, "firestoreOperations-resolveCurrentUser");
 
 export const createSyllabusMetadata = httpsCallable(functions, "firestoreOperations-createSyllabusMetadata");
+export const completeSyllabusMetadataReview = httpsCallable(functions, "firestoreOperations-completeSyllabusMetadataReview")
+export const scoreSyllabusOfferingMatch = httpsCallable(functions, "syllabus-scoreSyllabusOfferingMatch");

@@ -8,6 +8,7 @@ exports.getSemesters = require("./getSemesters").getSemesters;
 exports.getSubjects = require("./getSubjects").getSubjects;
 exports.getSyllabusMetadata = require("./getSyllabusMetadata").getSyllabusMetadata;
 
+exports.completeSyllabusMetadataReview = require("./completeSyllabusMetadataReview").completeSyllabusMetadataReview;
 exports.resolveCurrentUser = require("./resolveCurrentUser").resolveCurrentUser;
 exports.createSyllabusMetadata = require("./createSyllabusMetadata").createSyllabusMetadata;
 

@@ -10,8 +10,8 @@ function SyllabusViewer({
     url,
     contentType,
     currentPageIndex,
-    onPageCountChange,
-    onClick
+    onPageCountChange = () => {},
+    onClick = null
 }) {
     const viewportRef = useRef(null)
 

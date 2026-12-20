@@ -1,5 +1,8 @@
+
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getStorage } from "firebase-admin/storage";
+import { getFirestore } from "firebase-admin/firestore";
+
 import { scoreSyllabusAgainstOffering } from "./ai/scoreSyllabusAgainstOffering.js";
 import { convertDocxToPdf } from "#utils/convertDocxToPdf.js";
 import { extractFirstPageFromPdf } from "#utils/extractFirstPageFromPdf.js";
@@ -13,19 +16,11 @@ const SUPPORTED_TYPES = new Set([
 ]);
 
 /**
- * Validates that a syllabus file's Storage path matches
- * the expected offering information.
+ * Validates that a syllabus file matches the offering associated with
+ * its syllabi-metadata Firestore document.
  *
  * @param {Object} data
- * @param {string} data.offeringId - Firestore offering document ID.
- * @param {string} data.syllabusId - Syllabus document ID.
- * @param {Object} data.expectedOfferingData - Expected offering information.
- * @param {string} data.expectedOfferingData.academicTerm
- * @param {string} data.expectedOfferingData.subjectCode
- * @param {string} data.expectedOfferingData.courseCode
- * @param {string} data.expectedOfferingData.sectionCode
- * @param {string} data.expectedOfferingData.professorNameFirst
- * @param {string} data.expectedOfferingData.professorNameLast
+ * @param {string} data.syllabusMetadataKey - ID of the syllabi-metadata Firestore document.
  *
  * @returns {Object} Response
  * @returns {boolean} returns.success - Whether the request succeeded.
@@ -48,54 +43,80 @@ export const scoreSyllabusOfferingMatch = onCall(
         const authId = request.auth?.uid;
 
         if (!authId) {
-            throw new HttpsError(
-                "unauthenticated",
-                "Unauthorized: No auth ID found in request."
-            );
+            throw new HttpsError("unauthenticated", "Unauthorized: No auth ID found in request.");
         }
 
         // 2. Validate the request data.
-        const { offeringId, syllabusId, expectedOfferingData } = request.data ?? {};
+        const { syllabusMetadataKey } = request.data ?? {};
 
         if (
-            typeof offeringId !== "string" || !offeringId.trim() ||
-            typeof syllabusId !== "string" || !syllabusId.trim() ||
-            !expectedOfferingData
+            typeof syllabusMetadataKey !== "string" || !syllabusMetadataKey.trim()
         ) {
-            throw new HttpsError(
-                "invalid-argument",
-                "Provide valid offeringId, syllabusId, and expectedOfferingData."
-            );
+            throw new HttpsError("invalid-argument", "A valid syllabusMetadataKey is required.");
         }
 
-        // 3. Validate expected offering information.
-        const requiredOfferingFields = [
-            "academicTerm",
-            "subjectCode",
-            "courseCode",
-            "sectionCode",
-            "professorNameFirst",
-            "professorNameLast",
-        ];
+        const db = getFirestore();
 
-        if (
-            typeof expectedOfferingData !== "object" ||
-            Array.isArray(expectedOfferingData) ||
-            requiredOfferingFields.some(
-                field =>
-                    typeof expectedOfferingData[field] !== "string" ||
-                    !expectedOfferingData[field].trim()
-            )
-        ) {
-            throw new HttpsError(
-                "invalid-argument",
-                "Missing or invalid expected offering data."
-            );
+        // 3. Retrieve the syllabus metadata document.
+        const metadataRef = db
+            .collection("syllabi-metadata")
+            .doc(syllabusMetadataKey);
+
+        const metadataSnapshot = await metadataRef.get();
+
+        if (!metadataSnapshot.exists) {
+            throw new HttpsError("not-found", "Syllabus metadata document not found.");
         }
 
-        const storagePath = `offerings/${offeringId}/${syllabusId}`;
+        const { offeringKey } = metadataSnapshot.data();
 
-        // 4. Retrieve the document from Firebase Storage.
+        if (typeof offeringKey !== "string" || !offeringKey.trim()) {
+            throw new HttpsError("failed-precondition", "Syllabus metadata is missing a valid offeringKey.");
+        }
+
+        // 4. Retrieve the associated offering document.
+        const offeringSnapshot = await db
+            .collection("offerings")
+            .doc(offeringKey)
+            .get();
+
+        if (!offeringSnapshot.exists) {
+            throw new HttpsError("not-found", "Associated offering document not found.");
+        }
+
+        const {
+            courseCode,
+            sectionCodeKey,
+            subjectKey,
+            professorKey,
+            semesterKey,
+        } = offeringSnapshot.data();
+
+        // 5. Retrieve the associated professor and semester documents.
+        const [professorSnapshot, semesterSnapshot] = await Promise.all([
+            db.collection("users").doc(professorKey).get(),
+            db.collection("semesters").doc(semesterKey).get(),
+        ]);
+
+        if (!professorSnapshot.exists || !semesterSnapshot.exists) {
+            throw new HttpsError("not-found", "Associated professor or semester document not found.");
+        }
+
+        const { nameFirst, nameLast } = professorSnapshot.data();
+        const { name: academicTerm } = semesterSnapshot.data();
+
+        // 6. Construct the expected offering information.
+        const expectedOfferingData = {
+            academicTerm,
+            subjectCode: subjectKey,
+            courseCode,
+            sectionCode: sectionCodeKey,
+            professorNameFirst: nameFirst,
+            professorNameLast: nameLast,
+        };
+
+        // 7. Retrieve the syllabus document from Firebase Storage.
+        const storagePath = `offerings/${offeringKey}/${syllabusMetadataKey}`;
         const file = getStorage().bucket().file(storagePath);
 
         let metadata;
@@ -106,40 +127,30 @@ export const scoreSyllabusOfferingMatch = onCall(
             throw new HttpsError("not-found", "Syllabus document not found.");
         }
 
-        // 5. Validate the document type.
+        // 8. Validate the document type.
         if (!SUPPORTED_TYPES.has(metadata.contentType)) {
-            throw new HttpsError(
-                "invalid-argument",
-                "Only PDF and DOCX documents are currently supported."
-            );
+            throw new HttpsError("invalid-argument", "Only PDF and DOCX documents are currently supported.");
         }
 
-        // 6. Download the document.
+        // 9. Download the document.
         const [buffer] = await file.download();
 
-        // 7. Convert DOCX documents to PDF.
+        // 10. Convert DOCX documents to PDF.
         let pdfBuffer = buffer;
 
-        if (
-            metadata.contentType ===
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-        ) {
+        if (metadata.contentType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document") {
             try {
                 pdfBuffer = await convertDocxToPdf(buffer);
             } catch (error) {
                 console.error("Failed to convert DOCX to PDF:", error);
-
-                throw new HttpsError(
-                    "internal",
-                    "Failed to convert the uploaded document to PDF."
-                );
+                throw new HttpsError("internal", "Failed to convert the uploaded document to PDF.");
             }
         }
 
-        // 8. Extract the first page of the PDF.
+        // 11. Extract the first page of the PDF.
         const firstPageBuffer = await extractFirstPageFromPdf(pdfBuffer);
 
-        // 9. Send the first page to the AI processing implementation.
+        // 12. Send the first page to the AI processing implementation.
         const { syllabusMatchingModel } = await getServerConfig();
 
         const results = await scoreSyllabusAgainstOffering(
@@ -150,10 +161,7 @@ export const scoreSyllabusOfferingMatch = onCall(
             syllabusMatchingModel
         );
 
-        // 10. Return the results to the client.
-        return {
-            success: true,
-            results,
-        };
+        // 13. Return the results to the client.
+        return { results };
     }
 );
