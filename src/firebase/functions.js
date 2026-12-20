@@ -18,5 +18,3 @@ export const resolveCurrentUser = httpsCallable(functions, "firestoreOperations-
 export const updateOffering = httpsCallable(functions, "firestoreOperations-updateOffering");
 
 export const deleteOffering = httpsCallable(functions, "firestoreOperations-deleteOffering");
-
-export const createSyllabusMetadata = httpsCallable(functions, "firestoreOperations-createSyllabusMetadata");
