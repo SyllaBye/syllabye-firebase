@@ -1,4 +1,4 @@
-import { useRole } from "@/context/AuthContext";
+import { useAuth } from "@/context/AuthContext";
 import {
     ADMIN_OFFERING_STATUSES,
     PROFESSOR_OFFERING_STATUSES
@@ -6,7 +6,7 @@ import {
 
 
 export function useOfferingStatuses() {
-    const { userDoc } = useRole();
+    const { userDoc } = useAuth();
 
     return userDoc.data.activeAdmin === true
         ? ADMIN_OFFERING_STATUSES
