@@ -1,32 +1,21 @@
-
 /**
  * Generates a standardized syllabus filename from an offering.
  *
- * Format: SUBJECT-COURSE-SECTION-PROFESSOR-SEMESTER
- * Example: CPSC-44000-001-ericpogue-fall2026
+ * Format: SUBJECT-COURSE-SECTION-COURSE NAME-Syllabus-PROFESSOR LAST, PROFESSOR FIRST
+ * Example: MATH-22000-001-Discrete Mathematics-Syllabus-Smith, Michael
  *
  * @param {Object} offering
  * @returns {string}
  */
 export function generateSyllabusFilename(offering) {
-    const { subjectKey, courseCode, sectionCodeKey, semesterKey } = offering.fields
-    const { professorNameFirst, professorNameLast } = offering.display
+    const { subjectKey, courseCode, sectionCodeKey } = offering.fields;
+    const {
+        courseName,
+        professorNameFirst,
+        professorNameLast,
+    } = offering.display;
 
-    const [year, seasonNumber] = semesterKey.split("_")
+    const filename = `${subjectKey}-${courseCode}-${sectionCodeKey}-${courseName}-Syllabus-${professorNameLast}, ${professorNameFirst}`;
 
-    const seasons = {
-        "1": "spring",
-        "2": "summer",
-        "3": "fall"
-    }
-
-    const season = seasons[seasonNumber]
-
-    if (!season || !year) {
-        throw new Error(`Invalid semester key: ${semesterKey}`)
-    }
-
-    const professorName = `${professorNameFirst}${professorNameLast}`.toLowerCase()
-
-    return `${subjectKey}-${courseCode}-${sectionCodeKey}-${professorName}-${season}${year}`
+    return filename.replace(/[\\/:*?"<>|]/g, "");
 }
