@@ -3,8 +3,6 @@ import { useDropzone } from "react-dropzone";
 
 import { FileText, LoaderCircle, CheckCircle2 } from "lucide-react";
 
-import "./filepond.css";
-
 
 const ACCEPTED_FILE_TYPES = {
     "application/pdf": [".pdf"],
