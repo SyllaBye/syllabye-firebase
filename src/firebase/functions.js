@@ -15,7 +15,6 @@ export { getOfferings } from "./functions/getOfferings";
 
 export const resolveCurrentUser = httpsCallable(functions, "firestoreOperations-resolveCurrentUser");
 
-export const createSyllabusMetadata = httpsCallable(functions, "firestoreOperations-createSyllabusMetadata");
 export const completeSyllabusMetadataReview = httpsCallable(functions, "firestoreOperations-completeSyllabusMetadataReview")
 export const scoreSyllabusOfferingMatch = httpsCallable(functions, "syllabus-scoreSyllabusOfferingMatch");
 export const updateOffering = httpsCallable(functions, "firestoreOperations-updateOffering");
