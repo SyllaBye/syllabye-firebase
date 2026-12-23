@@ -9,4 +9,5 @@ const admin = require("firebase-admin");
 
 admin.initializeApp();
 
+exports.emailOperations = require("./emailOperations");
 exports.firestoreOperations = require("./firestoreOperations");
