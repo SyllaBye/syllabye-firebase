@@ -59,7 +59,7 @@ function SelectProfessor({
     }
 
     
-    // Make sure to return both the new value and its label IDK WTF IM DOING!!!!
+    // Make sure to return both the new value and its label
     function handleValueChange(selectedValue) {
         if (selectedValue === null) {
             onValueChange({value: null, label: placeholderText, data: null});
