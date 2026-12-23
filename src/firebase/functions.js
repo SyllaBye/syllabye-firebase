@@ -1,6 +1,7 @@
 import { httpsCallable } from "firebase/functions";
 import { functions } from "./firebase";
 
+export const createSyllabusMetadata = httpsCallable(functions, "firestoreOperations-createSyllabusMetadata");
 
 export { getOfferingsCount } from "./functions/getOfferingsCount";
 export { getCourses } from "./functions/getCourses";
@@ -14,4 +15,6 @@ export { getOfferings } from "./functions/getOfferings";
 
 export const resolveCurrentUser = httpsCallable(functions, "firestoreOperations-resolveCurrentUser");
 
-export const createSyllabusMetadata = httpsCallable(functions, "firestoreOperations-createSyllabusMetadata");
+export const updateOffering = httpsCallable(functions, "firestoreOperations-updateOffering");
+
+export const deleteOffering = httpsCallable(functions, "firestoreOperations-deleteOffering");
