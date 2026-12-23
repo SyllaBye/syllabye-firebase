@@ -1,5 +1,6 @@
-
 import { useState } from "react";
+import { toast } from "sonner";
+import { LoaderCircle } from "lucide-react";
 
 import { Button } from "@/shadcn/ui/button";
 import { ButtonGroup, ButtonGroupSeparator } from "@/shadcn/ui/button-group";
@@ -11,51 +12,77 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import SelectProfessor from "@/components/selectors/SelectProfessor";
 import OfferingStatusBadge from "@/components/OfferingStatusBadge";
 
+import { updateOffering, deleteOffering } from "@/firebase/functions";
+
 
 function EditOfferingDialog({ offering, onClose }) {
-    const [selectedStatus, setSelectedStatus] = useState(offering.fields.statusKey)
+    const [selectedStatus, setSelectedStatus] = useState(offering.fields.statusKey);
 
-    const [selectedProfessorKey, setSelectedProfessorKey] = useState(offering.fields.professorKey)
+    const [selectedProfessorKey, setSelectedProfessorKey] = useState(offering.fields.professorKey);
     const [selectedProfessorDisplay, setSelectedProfessorDisplay] = useState({
         nameFirst: offering.display.professorNameFirst,
         nameLast: offering.display.professorNameLast,
         email: offering.display.professorEmail
-    })
-    const [isEditingProfessor, setIsEditingProfessor] = useState(false)
+    });
+    const [isEditingProfessor, setIsEditingProfessor] = useState(false);
 
-    const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false)     // confirm the user wants to delete the offering
-    const [deleteConfirmationText, setDeleteConfirmationText] = useState("")        // force extra deletion steps
+    const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false);
+    const [deleteConfirmationText, setDeleteConfirmationText] = useState("");
 
-    const hasUnsavedChanges = (selectedProfessorKey !== offering.fields.professorKey || selectedStatus !== offering.fields.statusKey)
+    const [shakeDiscardButton, setShakeDiscardButton] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+
+    const hasUnsavedChanges = (
+        selectedProfessorKey != offering.fields.professorKey ||
+        selectedStatus != offering.fields.statusKey
+    );
 
 
+    async function handleDelete() {
+        setIsSubmitting(true);
 
-    function handleDelete() {
-        // TODO: Delete the offering in Firestore
-        onClose()
+        try {
+            await deleteOffering({ offeringId: offering.id });
+            toast.success("Course offering deleted successfully.");
+            onClose();
+        } finally {
+            setIsSubmitting(false);
+        }
     }
-    function handleSave() {
-        // TODO: Save offering changes to Firestore
-        onClose()
+
+    async function handleSave() {
+        setIsSubmitting(true);
+
+        try {
+            await updateOffering({
+                offeringId: offering.id,
+                statusKey: selectedStatus,
+                professorKey: selectedProfessorKey
+            });
+
+            toast.success("Course offering updated successfully.");
+            onClose();
+        } finally {
+            setIsSubmitting(false);
+        }
     }
 
 
-    // Render JSX
+    // Delete confirmation dialog
     function renderDeleteConfirmation() {
-        // offeringIdentifier must be typed out to confirm deletion
         const offeringIdentifier = offering.fields.subjectKey + "-"
             + offering.fields.courseCode + "-"
             + offering.fields.sectionCodeKey;
 
         return (
-            <DialogContent className="sm:max-w-md!" showCloseButton={false}>
+            <DialogContent className="min-w-0 sm:max-w-lg" showCloseButton={false}>
                 <DialogHeader>
                     <DialogTitle>Delete Offering</DialogTitle>
                 </DialogHeader>
 
                 <div className="space-y-4">
                     <p className="text-sm text-muted-foreground">
-                        This action is permanent and cannot be undone. Deleting this offering will permanently remove it from Syllabye.
+                        This action is permanent and cannot be undone. Deleting this course offering will permanently remove it from SyllaBye.
                     </p>
 
                     <div className="flex items-center gap-2">
@@ -70,6 +97,7 @@ function EditOfferingDialog({ offering, onClose }) {
                                 onValueChange={(value) => setDeleteConfirmationText(value)}
                                 placeholder={offeringIdentifier}
                                 className="font-mono"
+                                disabled={isSubmitting}
                             />
                         </div>
                     </div>
@@ -78,6 +106,7 @@ function EditOfferingDialog({ offering, onClose }) {
                 <DialogFooter className="flex-row justify-end gap-2">
                     <Button
                         variant="outline"
+                        disabled={isSubmitting}
                         onClick={() => {
                             setDeleteConfirmationText("");
                             setShowDeleteConfirmation(false);
@@ -88,30 +117,38 @@ function EditOfferingDialog({ offering, onClose }) {
 
                     <Button
                         variant="destructive"
-                        disabled={deleteConfirmationText !== offeringIdentifier}
+                        className="relative min-w-36"
+                        disabled={isSubmitting || deleteConfirmationText !== offeringIdentifier}
                         onClick={handleDelete}
                     >
-                        Delete Offering
+                        {isSubmitting && (
+                            <LoaderCircle
+                                className="size-4 animate-spin"
+                                data-icon="inline-start"
+                            />
+                        )}
+                        {isSubmitting ? "Deleting..." : "Delete Offering"}
                     </Button>
                 </DialogFooter>
             </DialogContent>
-        )
+        );
     }
 
+    // Offering details and editing controls
     function renderMainContent() {
-        return (     
-            <DialogContent className="sm:max-w-lg" showCloseButton={!hasUnsavedChanges}>
+        return (
+            <DialogContent className="sm:max-w-lg">
                 <DialogHeader>
                     <DialogTitle>{"Edit Offering (work in progress)"}</DialogTitle>
                     <div className="space-y-1">
                         <DialogDescription>
-                            {offering.fields.subjectKey + "-" 
-                            + offering.fields.courseCode + "-"
-                            + offering.fields.sectionCodeKey + " | "
-                            + offering.display.courseName}
+                            {offering.fields.subjectKey + "-"
+                                + offering.fields.courseCode + "-"
+                                + offering.fields.sectionCodeKey + " | "
+                                + offering.display.courseName}
                         </DialogDescription>
                         <DialogDescription>
-                            {offering.display.semesterName + " | "} 
+                            {offering.display.semesterName + " | "}
                             {offering.fields.professorKey == null ? (
                                 "Unassigned"
                             ) : (
@@ -122,7 +159,7 @@ function EditOfferingDialog({ offering, onClose }) {
                 </DialogHeader>
 
                 <div className="space-y-6">
-                    {/* Professor selector */}
+                    {/* Professor assignment */}
                     <div className="space-y-2">
                         <label className="text-sm font-medium">
                             Assigned Professor
@@ -137,7 +174,6 @@ function EditOfferingDialog({ offering, onClose }) {
                                         onValueChange={(res) => {
                                             setSelectedProfessorKey(res.value);
                                             setSelectedProfessorDisplay(res.data);
-                                            // Delay hiding the combobox briefly to allow its dropdown to close cleanly.
                                             setTimeout(() => setIsEditingProfessor(false), 70);
                                         }}
                                         selectionMode="optional"
@@ -168,6 +204,7 @@ function EditOfferingDialog({ offering, onClose }) {
                                 className="h-full w-16"
                                 variant="outline"
                                 size="sm"
+                                disabled={isSubmitting}
                                 onClick={() => setIsEditingProfessor(!isEditingProfessor)}
                             >
                                 {isEditingProfessor ? "Cancel" : selectedProfessorKey == null ? "Assign" : "Change"}
@@ -175,7 +212,7 @@ function EditOfferingDialog({ offering, onClose }) {
                         </div>
                     </div>
 
-                    {/* Status selector */}
+                    {/* Offering status */}
                     <div className="space-y-2">
                         <label className="text-sm font-medium">
                             Status
@@ -190,10 +227,11 @@ function EditOfferingDialog({ offering, onClose }) {
                                 <ButtonGroup className="flex h-12 w-full">
                                     <Button
                                         variant="secondary"
+                                        disabled={isSubmitting}
                                         onClick={() => setSelectedStatus("PENDING_APPROVAL")}
                                         className={`h-full min-w-0 flex-1 rounded-r-none ${selectedStatus === "PENDING_APPROVAL"
-                                                ? "bg-secondary-foreground/20 hover:bg-secondary-foreground/25"
-                                                : ""
+                                            ? "bg-secondary-foreground/20 hover:bg-secondary-foreground/25"
+                                            : ""
                                             }`}
                                     >
                                         <OfferingStatusBadge status="PENDING_APPROVAL" />
@@ -203,10 +241,11 @@ function EditOfferingDialog({ offering, onClose }) {
 
                                     <Button
                                         variant="secondary"
+                                        disabled={isSubmitting}
                                         onClick={() => setSelectedStatus("APPROVED")}
                                         className={`h-full min-w-0 flex-1 rounded-none ${selectedStatus === "APPROVED"
-                                                ? "bg-secondary-foreground/20 hover:bg-secondary-foreground/25"
-                                                : ""
+                                            ? "bg-secondary-foreground/20 hover:bg-secondary-foreground/25"
+                                            : ""
                                             }`}
                                     >
                                         <OfferingStatusBadge status="APPROVED" />
@@ -216,10 +255,11 @@ function EditOfferingDialog({ offering, onClose }) {
 
                                     <Button
                                         variant="secondary"
+                                        disabled={isSubmitting}
                                         onClick={() => setSelectedStatus("DENIED")}
                                         className={`h-full min-w-0 flex-1 rounded-l-none ${selectedStatus === "DENIED"
-                                                ? "bg-secondary-foreground/20 hover:bg-secondary-foreground/25"
-                                                : ""
+                                            ? "bg-secondary-foreground/20 hover:bg-secondary-foreground/25"
+                                            : ""
                                             }`}
                                     >
                                         <OfferingStatusBadge status="DENIED" />
@@ -233,6 +273,7 @@ function EditOfferingDialog({ offering, onClose }) {
                 <DialogFooter className="flex-row items-center justify-between sm:justify-between">
                     <Button
                         variant="ghost"
+                        disabled={isSubmitting}
                         className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                         onClick={() => setShowDeleteConfirmation(true)}
                     >
@@ -241,27 +282,56 @@ function EditOfferingDialog({ offering, onClose }) {
 
                     <div className="flex items-center gap-2">
                         <Button
+                            className={`w-30 ${
+                                shakeDiscardButton
+                                    ? "animate-shake border-destructive text-destructive"
+                                    : ""
+                            }`}
                             variant="outline"
+                            disabled={isSubmitting}
+                            onAnimationEnd={() => setShakeDiscardButton(false)}
                             onClick={() => onClose()}
                         >
                             {hasUnsavedChanges ? "Discard Changes" : "Cancel"}
                         </Button>
 
-                        <Button onClick={handleSave}>
-                            Save Changes
+                        <Button
+                            className="relative w-30"
+                            disabled={isSubmitting || !hasUnsavedChanges}
+                            onClick={handleSave}
+                        >
+                            {isSubmitting && (
+                                <LoaderCircle
+                                    className="size-4 animate-spin"
+                                    data-icon="inline-start"
+                                />
+                            )}
+                            {isSubmitting ? "Saving..." : "Save Changes"}
                         </Button>
                     </div>
                 </DialogFooter>
             </DialogContent>
-        )
+        );
     }
 
+    // Dialog dismissal and view selection
     return (
         <Dialog
             open={true}
-            onOpenChange={ () => {
-                if (!hasUnsavedChanges) {
-                    onClose()
+            onOpenChange={(nextOpen) => {
+                if (isSubmitting) return;
+                if (nextOpen) return;
+
+                if (showDeleteConfirmation) {
+                    setDeleteConfirmationText("");
+                    setShowDeleteConfirmation(false);
+                    return;
+                }
+
+                if (hasUnsavedChanges) {
+                    setShakeDiscardButton(true);
+                } else {
+                    onClose();
                 }
             }}
         >
@@ -271,7 +341,7 @@ function EditOfferingDialog({ offering, onClose }) {
                 renderMainContent()
             )}
         </Dialog>
-    )
+    );
 }
 
 
