@@ -97,24 +97,3 @@ export const MOCK_PROFESSORS = [
         offerings: ["CPSC 22000-001", "CPSC 28100-002"],
     },
 ];
-
-export const MOCK_DEVELOPERS = [
-    {
-        id: "dev-lee",
-        nameFirst: "Sam",
-        nameLast: "Lee",
-        email: "slee@example.edu",
-    },
-    {
-        id: "dev-garcia",
-        nameFirst: "Maya",
-        nameLast: "Garcia",
-        email: "mgarcia@example.edu",
-    },
-    {
-        id: "dev-nguyen",
-        nameFirst: "Toby",
-        nameLast: "Nguyen",
-        email: "tnguyen@example.edu",
-    },
-];

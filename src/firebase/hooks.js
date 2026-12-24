@@ -3,4 +3,4 @@
 export { useSubjects } from "./hooks/useSubjects";
 export { useOfferings } from "./hooks/useOfferings";
 export { useOfferingDisplayData } from "./hooks/useOfferingDisplayData";
-export { useProfessors } from "./hooks/useProfessors";
+export { useUsers } from "./hooks/useUsers";

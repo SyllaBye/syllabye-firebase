@@ -8,7 +8,7 @@ import { Input } from "@/shadcn/ui/input";
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/shadcn/ui/dialog";
 
-import SelectProfessor from "@/components/selectors/SelectProfessor";
+import SelectUser from "@/components/selectors/SelectUser";
 import OfferingStatusBadge from "@/components/OfferingStatusBadge";
 
 
@@ -131,7 +131,7 @@ function EditOfferingDialog({ offering, onClose }) {
                         <div className="flex h-16 items-center gap-3 rounded-md border p-3">
                             <div className="min-w-0 flex-1">
                                 <div className={isEditingProfessor ? "w-full" : "hidden"}>
-                                    <SelectProfessor
+                                    <SelectUser
                                         className={"h-full w-full"}
                                         value={selectedProfessorKey}
                                         onValueChange={(res) => {
@@ -141,6 +141,7 @@ function EditOfferingDialog({ offering, onClose }) {
                                             setTimeout(() => setIsEditingProfessor(false), 70);
                                         }}
                                         selectionMode="optional"
+                                        activeProfessor={true}
                                     />
                                 </div>
 

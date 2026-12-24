@@ -6,7 +6,8 @@ import EmailCenterFilters, {
     NEVER_REMINDED_SLIDER_VALUE,
 } from "@/components/emailCenter/EmailCenterFilters";
 import ProfessorTransferList from "@/components/emailCenter/ProfessorTransferList";
-import { COLLECTION_PERIODS, MOCK_DEVELOPERS, MOCK_PROFESSORS } from "@/components/emailCenter/mockEmailCenterData";
+import ReplyRecipientsPicker from "@/components/emailCenter/ReplyRecipientsPicker";
+import { COLLECTION_PERIODS, MOCK_PROFESSORS } from "@/components/emailCenter/mockEmailCenterData";
 
 
 // --------------------------------------------------
@@ -239,13 +240,21 @@ function EmailCenter() {
                         </CardDescription>
                     </CardHeader>
 
-                    <CardContent className="space-y-2 py-6 text-sm text-muted-foreground">
+                    <CardContent className="space-y-4 py-4 text-sm text-muted-foreground">
                         <p>
                             Selected recipients: {selectedProfessorIds.length}
                         </p>
-                        <p>
-                            Developers available to notify: {MOCK_DEVELOPERS.length} ({selectedDeveloperIds.length} added)
-                        </p>
+
+                        <ReplyRecipientsPicker
+                            selectedDeveloperIds={selectedDeveloperIds}
+                            onAddDeveloper={(id) => (
+                                setSelectedDeveloperIds((prev) => (prev.includes(id) ? prev : [...prev, id]))
+                            )}
+                            onRemoveDeveloper={(id) => (
+                                setSelectedDeveloperIds((prev) => prev.filter((item) => item !== id))
+                            )}
+                        />
+
                         <p>
                             Custom note length: {customNote.length}
                         </p>

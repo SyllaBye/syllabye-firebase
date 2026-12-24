@@ -3,7 +3,7 @@ import { Label } from "@/shadcn/ui/label";
 import SelectSemester from '@/components/selectors/SelectSemester';
 import SelectOfferingStatus from '@/components/selectors/SelectOfferingStatus';
 import SelectSubject from '@/components/selectors/SelectSubject';
-import SelectProfessor from '@/components/selectors/SelectProfessor';
+import SelectUser from '@/components/selectors/SelectUser';
 
 function OfferingFilters({ filters, setFilters }) {
     return (
@@ -46,14 +46,15 @@ function OfferingFilters({ filters, setFilters }) {
 
             <div className="space-y-1 mx-1">
                 <Label>Professor</Label>
-                <SelectProfessor
+                <SelectUser
                     value={filters.professor.value}
                     onValueChange={newItem => setFilters(prev => ({
                         ...prev,
                         professor: newItem
                     }))}
                     selectionMode='all'
-                    filterIsActive={true}
+                    activeProfessor={true}
+                    placeholder="All professors"
                 />
             </div>
         </div>

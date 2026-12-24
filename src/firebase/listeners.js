@@ -4,4 +4,4 @@
 export { listenToSubjects } from "./listeners/listenToSubjects";
 export { listenToOfferings } from "./listeners/listenToOfferings";
 export { listenToOfferingDisplayData } from "./listeners/listenToOfferingDisplayData";
-export { listenToProfessors } from "./listeners/listenToProfessors";
+export { listenToUsers } from "./listeners/listenToUsers";
