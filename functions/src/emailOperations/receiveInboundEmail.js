@@ -1,31 +1,52 @@
-const { createHash } = require("crypto")
 const { onRequest } = require("firebase-functions/v2/https")
 const {
     AWS_ACCESS_KEY_ID,
     AWS_SECRET_ACCESS_KEY
 } = require("#config/secrets.js")
 
-const { verifySnsMessage } = require("./utils/verifySnsMessage.js")
-const { downloadRawEmailFromS3 } = require("./utils/downloadRawEmailFromS3.js")
-const { parseEmailMetadata } = require("./utils/parseEmailMetadata.js")
-const { findTicketByReplyAddress } = require("./utils/findTicketByReplyAddress.js")
-const { validateTicketEmailSender } = require("./utils/validateTicketEmailSender.js")
-const { uploadRawEmailToStorage } = require("./utils/uploadRawEmailToStorage.js")
-const { createEmailMessageRecord } = require("./utils/createEmailMessageRecord.js")
-const { deleteInboundEmailFromS3 } = require("./utils/deleteInboundEmailFromS3.js")
+const {
+    INBOUND_EMAIL_BUCKET,
+    AWS_REGION,
+    EXPECTED_TOPIC_ARN,
+    REPLY_DOMAIN,
+    SYSTEM_FROM_ADDRESS,
+    SUPPORT_EMAIL
+} = require("./config.js")
+const { verifySnsMessage } = require("./utils/inbound/verifySnsMessage.js")
+const { downloadRawEmailFromS3 } = require("./utils/inbound/downloadRawEmailFromS3.js")
+const { deleteInboundEmailFromS3 } = require("./utils/inbound/deleteInboundEmailFromS3.js")
+const { parseInboundEmail } = require("./utils/inbound/parseInboundEmail.js")
+const {
+    TicketNotFoundError,
+    findTicketByReplyAddress
+} = require("./utils/inbound/findTicketByReplyAddress.js")
+const { validateTicketEmailSender } = require("./utils/inbound/validateTicketEmailSender.js")
+const { hashEmailBuffer } = require("./utils/shared/hashEmailBuffer.js")
+const { loadTicketParticipants } = require("./utils/shared/loadTicketParticipants.js")
+const { getTicketExpirationStatus } = require("./utils/shared/reminderHelpers.js")
+const { uploadRawEmailToStorage } = require("./utils/shared/uploadRawEmailToStorage.js")
+const { createEmailMessageRecord } = require("./utils/shared/createEmailMessageRecord.js")
+const { updateEmailMessageDelivery } = require("./utils/shared/updateEmailMessageDelivery.js")
+const { composeRawEmail } = require("./utils/outbound/composeRawEmail.js")
+const { broadcastTicketEmail } = require("./utils/outbound/broadcastTicketEmail.js")
+const { sendNoticeEmail } = require("./utils/outbound/sendNoticeEmail.js")
 
-const INBOUND_EMAIL_BUCKET = "syllabye-inbound-email" // S3 bucket where SES stores inbound emails.
-const AWS_REGION = "us-east-2"                         // AWS region containing the S3 bucket.
-const EXPECTED_TOPIC_ARN = "arn:aws:sns:us-east-2:610641316716:syllabye-inbound-email"
-const REPLY_DOMAIN = "@reply.syllabye.org"
+const awsConfig = {
+    awsRegion: AWS_REGION,
+    accessKeyId: AWS_ACCESS_KEY_ID,
+    secretAccessKey: AWS_SECRET_ACCESS_KEY
+}
+
 
 /**
  * Receives and processes inbound email notifications from Amazon SNS.
  *
  * Verifies SNS notifications, retrieves and parses the original email,
- * identifies the associated ticket, validates the sender, archives the
- * original email in Firebase Storage, records message metadata in Firestore,
- * and removes the temporary S3 object after successful archival.
+ * identifies the associated ticket, enforces expiration and sender
+ * authorization, archives the original email in Firebase Storage, records
+ * message metadata in Firestore idempotently, sends system notices or
+ * broadcasts approved replies to other ticket participants via SESv2, and
+ * removes the temporary S3 object once processing completes.
  *
  * @param {Object} request - The incoming HTTPS request from Amazon SNS.
  * @param {Object} response - The HTTPS response used to acknowledge the notification.
@@ -35,7 +56,7 @@ exports.receiveInboundEmail = onRequest({
     secrets: [AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY]
 }, async (request, response) => {
     try {
-        // 1. Verify SNS notification authenticity and expected topic.
+        // 1. Verify SNS notification authenticity, expected topic, and message type.
         const message = await verifySnsMessage(request.body, EXPECTED_TOPIC_ARN)
         const messageType = request.get("x-amz-sns-message-type")
 
@@ -55,19 +76,19 @@ exports.receiveInboundEmail = onRequest({
             return
         }
 
-        // 3. Extract the S3 object key and envelope recipients.
+        // 3. Extract the S3 object key, envelope recipients, and single reply address.
         const sesNotification = JSON.parse(message.Message)
         const s3Key = sesNotification.receipt.action.objectKey
         const recipients = sesNotification.receipt.recipients
 
-        // 4. Find the Syllabye ticket reply address among the envelope recipients.
         if (!Array.isArray(recipients)) {
             throw new Error("Invalid SES envelope recipients.")
         }
 
+        const normalizedReplyDomain = REPLY_DOMAIN.toLowerCase()
         const replyRecipients = recipients.filter(recipient =>
             typeof recipient === "string" &&
-            recipient.trim().toLowerCase().endsWith(REPLY_DOMAIN)
+            recipient.trim().toLowerCase().endsWith(normalizedReplyDomain)
         )
 
         if (replyRecipients.length !== 1) {
@@ -77,7 +98,7 @@ exports.receiveInboundEmail = onRequest({
         // Preserve local-part casing so case-sensitive ticketKeys still match.
         const recipient = replyRecipients[0].trim()
 
-        // 5. Download the original email from S3.
+        // 4. Download the raw email from S3 and parse headers, body, and attachments.
         const emailBuffer = await downloadRawEmailFromS3(
             s3Key,
             INBOUND_EMAIL_BUCKET,
@@ -86,41 +107,71 @@ exports.receiveInboundEmail = onRequest({
             AWS_SECRET_ACCESS_KEY
         )
 
-        // 6. Parse the email headers and metadata using PostalMime.
-        const email = await parseEmailMetadata(emailBuffer)
+        const email = await parseInboundEmail(emailBuffer)
 
-        // 7. Find the ticket associated with the envelope recipient address.
-        const ticket = await findTicketByReplyAddress(recipient, REPLY_DOMAIN)
+        // Shared exit helper: optionally sends a system notice, deletes S3, returns 200 OK.
+        const finish = async (templateName) => {
+            if (templateName) {
+                await sendNoticeEmail({
+                    templateName,
+                    templateData: {
+                        supportEmail: SUPPORT_EMAIL,
+                        replyAddress: recipient
+                    },
+                    recipientEmails: [email.sender],
+                    fromAddress: SYSTEM_FROM_ADDRESS,
+                    inboundEmail: email,
+                    ...awsConfig
+                })
+            }
 
-        // 8. Reject replies for expired tickets.
-        const expiresAt = ticket.data()?.expiresAt
-        if (!expiresAt || typeof expiresAt.toMillis !== "function") {
+            await deleteInboundEmailFromS3(
+                s3Key,
+                INBOUND_EMAIL_BUCKET,
+                AWS_REGION,
+                AWS_ACCESS_KEY_ID,
+                AWS_SECRET_ACCESS_KEY
+            )
+            response.status(200).send("OK")
+        }
+
+        // 5. Find the ticket associated with the envelope recipient address.
+        let ticket
+        try {
+            ticket = await findTicketByReplyAddress(recipient, REPLY_DOMAIN)
+        } catch (error) {
+            if (error instanceof TicketNotFoundError) {
+                console.warn(`Inbound email received for missing ticket "${error.ticketKey}".`)
+                await finish("ticketNotFound")
+                return
+            }
+
+            throw error
+        }
+
+        // 6. Validate ticket expiration before archiving or recording a message doc.
+        const expirationStatus = getTicketExpirationStatus(ticket)
+        if (expirationStatus === "INVALID") {
             throw new Error(`Ticket "${ticket.id}" is missing a valid expiresAt timestamp.`)
         }
 
-        if (Date.now() > expiresAt.toMillis()) {
-            throw new Error(`Ticket "${ticket.id}" has expired and is no longer accepting replies.`)
+        if (expirationStatus === "EXPIRED") {
+            console.warn(`Inbound email rejected for expired ticket "${ticket.id}".`)
+            await finish("ticketExpired")
+            return
         }
 
-        // 9. Derive a deterministic, Firestore-safe messageKey from the raw
-        //    email bytes for idempotency and data integrity.
-        const messageKey = createHash("sha256").update(emailBuffer).digest("hex")
+        // 7. Derive a deterministic messageKey and load ticket participants once.
+        const messageKey = hashEmailBuffer(emailBuffer)
+        const participants = await loadTicketParticipants(ticket)
 
-        // 10. Validate that the sender matches professorKey or assignedRespondentKeys.
-        //     Expected return shape: { allowed: boolean, senderKey: string | null }
-        const { allowed, senderKey } = await validateTicketEmailSender(email.sender, ticket)
+        // 8. Validate that the sender matches professorKey or assignedRespondentKeys.
+        const { allowed, senderKey, senderName } = validateTicketEmailSender(email.sender, participants)
         const status = allowed ? "PENDING" : "DENIED"
 
-        // 11. Upload the original email to Firebase Storage at:
-        //     email-tickets/{ticketKey}/{messageKey}.eml
-        await uploadRawEmailToStorage(
-            emailBuffer,
-            ticket.id,
-            messageKey
-        )
-
-        // 12. Create the email message metadata record in Firestore.
-        await createEmailMessageRecord({
+        // 9. Archive the raw email and atomically record message metadata in Firestore.
+        await uploadRawEmailToStorage(emailBuffer, ticket.id, messageKey)
+        const { created } = await createEmailMessageRecord({
             ticketKey: ticket.id,
             messageKey,
             messageId: email.messageId,
@@ -129,24 +180,76 @@ exports.receiveInboundEmail = onRequest({
             status
         })
 
-        // 13. Delete the temporary S3 object after successful archival.
-        await deleteInboundEmailFromS3(
-            s3Key,
-            INBOUND_EMAIL_BUCKET,
-            AWS_REGION,
-            AWS_ACCESS_KEY_ID,
-            AWS_SECRET_ACCESS_KEY
-        )
+        // 10. Short-circuit SNS retries so broadcasts and denial notices are never duplicated.
+        if (!created) {
+            await finish()
+            return
+        }
 
-        // 14. Acknowledge successful processing.
-        response.status(200).send("OK")
+        // 11. Notify unauthorized senders from the system address and stop processing.
+        if (status === "DENIED") {
+            await finish("unauthorizedSender")
+            return
+        }
+
+        // 12. Broadcast approved replies to all other ticket participants (excluding sender).
+        const normalizedSender = email.sender.trim().toLowerCase()
+        const recipientEmails = participants.allParticipants
+            .map(participant =>
+                typeof participant?.email === "string"
+                    ? participant.email.trim().toLowerCase()
+                    : ""
+            )
+            .filter(address => address && address !== normalizedSender)
+
+        if (recipientEmails.length === 0) {
+            await updateEmailMessageDelivery({
+                ticketKey: ticket.id,
+                messageKey,
+                successfulRecipients: [],
+                failedRecipients: [],
+                status: "SUCCESS"
+            })
+        } else {
+            const displayName = `${senderName || email.senderName || email.sender} via Syllabye`
+            const references = [
+                ...new Set([
+                    ...(email.references || []),
+                    ...(email.messageId ? [email.messageId] : [])
+                ])
+            ]
+            const hasText = Boolean(email.text)
+            const hasHtml = Boolean(email.html)
+            const hasAttachments = Array.isArray(email.attachments) && email.attachments.length > 0
+
+            await broadcastTicketEmail({
+                ticketKey: ticket.id,
+                messageKey,
+                recipientEmails,
+                fromAddress: recipient,
+                buildRawEmail: recipientEmail => composeRawEmail({
+                    from: recipient,
+                    fromName: displayName,
+                    to: recipientEmail,
+                    replyTo: recipient,
+                    subject: email.subject,
+                    inReplyTo: email.messageId || email.inReplyTo,
+                    references,
+                    text: hasText ? email.text : (!hasHtml && !hasAttachments ? "" : undefined),
+                    html: hasHtml ? email.html : undefined,
+                    attachments: email.attachments
+                }),
+                ...awsConfig
+            })
+        }
+
+        // 13. Remove the temporary S3 object and acknowledge successful processing.
+        await finish()
     } catch (error) {
         console.error("Inbound email processing failed:", error)
 
-        // TODO: Eventually include the ability to send an email response to
-        //       the user whose email was denied due to an error. It should
-        //       direct them to a general support email for further assistance
-
+        // Intentionally do not send processingError on transient 500 responses so
+        // users are not spammed across automatic Amazon SNS retry attempts.
         response.status(500).send("Email processing failed.")
     }
 })

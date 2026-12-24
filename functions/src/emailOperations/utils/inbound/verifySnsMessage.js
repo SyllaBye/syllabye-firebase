@@ -13,17 +13,17 @@ const validator = new MessageValidator()
  * @returns {Promise<Object>} The validated SNS message.
  */
 async function verifySnsMessage(message, expectedTopicArn) {
-    if (typeof expectedTopicArn !== "string" || !expectedTopicArn.trim()) {
-        throw new Error("An expected SNS topic ARN is required.")
-    }
-
+    // 1. Verify the SNS cryptographic signature.
     const validatedMessage = await new Promise((resolve, reject) => {
-        validator.validate(message, (error, validatedMessage) => {
-            if (error) {return reject(error)}
-            resolve(validatedMessage)
+        validator.validate(message, (error, validated) => {
+            if (error) {
+                return reject(error)
+            }
+            resolve(validated)
         })
     })
 
+    // 2. Ensure the message originated from the expected topic.
     if (validatedMessage.TopicArn !== expectedTopicArn) {
         throw new Error("Unexpected SNS topic ARN.")
     }

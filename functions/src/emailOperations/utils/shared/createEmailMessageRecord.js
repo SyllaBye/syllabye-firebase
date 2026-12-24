@@ -1,7 +1,7 @@
 const { getFirestore, FieldValue } = require("firebase-admin/firestore")
+const { ALLOWED_STATUSES } = require("./reminderHelpers.js")
 
 const db = getFirestore()
-const ALLOWED_STATUSES = new Set(["PENDING", "SUCCESS", "DENIED", "ERROR"])
 
 
 /**
@@ -28,23 +28,7 @@ async function createEmailMessageRecord({
     senderKey = null,
     status
 }) {
-    // 1. Validate required inputs.
-    if (typeof ticketKey !== "string" || !ticketKey.trim() || ticketKey.includes("/")) {
-        throw new Error("A valid ticketKey is required.")
-    }
-
-    if (typeof messageKey !== "string" || !messageKey.trim() || messageKey.includes("/")) {
-        throw new Error("A valid messageKey is required.")
-    }
-
-    if (typeof senderEmail !== "string" || !senderEmail.trim()) {
-        throw new Error("A valid senderEmail is required.")
-    }
-
-    if (senderKey !== null && (typeof senderKey !== "string" || !senderKey.trim())) {
-        throw new Error("senderKey must be a non-empty string or null.")
-    }
-
+    // 1. Validate status against the canonical set.
     if (!ALLOWED_STATUSES.has(status)) {
         throw new Error(`Invalid message status "${status}".`)
     }

@@ -4,7 +4,7 @@ const storage = getStorage()
 
 
 /**
- * Uploads a raw inbound email Buffer to Firebase Storage at
+ * Uploads a raw email Buffer to Firebase Storage at
  * "email-tickets/{ticketKey}/{messageKey}.eml".
  *
  * If the file already exists (e.g., from an SNS retry), the upload is skipped
@@ -17,37 +17,24 @@ const storage = getStorage()
  * @throws {Error} If any input is invalid.
  */
 async function uploadRawEmailToStorage(emailBuffer, ticketKey, messageKey) {
-    // 1. Validate inputs.
-    if (!Buffer.isBuffer(emailBuffer) || emailBuffer.length === 0) {
-        throw new Error("A non-empty email Buffer is required.")
-    }
-
-    if (typeof ticketKey !== "string" || !ticketKey.trim() || ticketKey.includes("/")) {
-        throw new Error("A valid ticketKey is required.")
-    }
-
-    if (typeof messageKey !== "string" || !messageKey.trim() || messageKey.includes("/")) {
-        throw new Error("A valid messageKey is required.")
-    }
-
-    // 2. Build the deterministic Storage path.
+    // 1. Build the deterministic Storage path.
     const storagePath = `email-tickets/${ticketKey.trim()}/${messageKey.trim()}.eml`
     const file = storage.bucket().file(storagePath)
 
-    // 3. Skip uploading if the file already exists (idempotent on SNS retry).
+    // 2. Skip uploading if the file already exists (idempotent on SNS retry).
     const [exists] = await file.exists()
     if (exists) {
         console.log(`Raw email already exists at "${storagePath}". Skipping upload.`)
         return storagePath
     }
 
-    // 4. Upload the raw MIME email to Firebase Storage.
+    // 3. Upload the raw MIME email to Firebase Storage.
     await file.save(emailBuffer, {
         contentType: "message/rfc822",
         resumable: false
     })
 
-    // 5. Return the Storage path.
+    // 4. Return the Storage path.
     return storagePath
 }
 

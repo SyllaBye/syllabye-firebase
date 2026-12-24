@@ -4,6 +4,21 @@ const db = getFirestore()
 
 
 /**
+ * Error thrown when no email ticket document matches a reply address ticket key.
+ */
+class TicketNotFoundError extends Error {
+    /**
+     * @param {string} ticketKey - The ticket key extracted from the reply address.
+     */
+    constructor(ticketKey) {
+        super(`No ticket found for ticket key "${ticketKey}".`)
+        this.name = "TicketNotFoundError"
+        this.ticketKey = ticketKey
+    }
+}
+
+
+/**
  * Finds the ticket associated with the given reply address.
  *
  * Extracts the ticketKey from "{ticketKey}{replyDomain}" and fetches
@@ -12,16 +27,13 @@ const db = getFirestore()
  * @param {string} replyAddress - The reply address (e.g. "{ticketKey}@reply.syllabye.org").
  * @param {string} replyDomain - The expected reply domain suffix (e.g. "@reply.syllabye.org").
  * @returns {Promise<Object>} The matching ticket document snapshot (has .id and .data()).
- * @throws {Error} If the reply address is invalid or no matching ticket exists.
+ * @throws {TicketNotFoundError} If no matching ticket document exists.
+ * @throws {Error} If the reply address or reply domain is invalid.
  */
 async function findTicketByReplyAddress(replyAddress, replyDomain) {
-    // 1. Validate the inputs.
+    // 1. Validate the untrusted reply address input.
     if (typeof replyAddress !== "string" || !replyAddress.trim()) {
         throw new Error("A valid reply address is required.")
-    }
-
-    if (typeof replyDomain !== "string" || !replyDomain.trim()) {
-        throw new Error("A valid reply domain is required.")
     }
 
     // 2. Validate the domain and extract the ticketKey (preserving local-part case
@@ -44,7 +56,7 @@ async function findTicketByReplyAddress(replyAddress, replyDomain) {
 
     // 4. Ensure the ticket exists.
     if (!ticketDoc.exists) {
-        throw new Error(`No ticket found for ticket key "${ticketKey}".`)
+        throw new TicketNotFoundError(ticketKey)
     }
 
     // 5. Return the matching ticket document snapshot.
@@ -52,5 +64,6 @@ async function findTicketByReplyAddress(replyAddress, replyDomain) {
 }
 
 module.exports = {
+    TicketNotFoundError,
     findTicketByReplyAddress
 }
