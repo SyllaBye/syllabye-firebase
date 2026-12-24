@@ -95,11 +95,9 @@ exports.receiveInboundEmail = onRequest({
             throw new Error(`Ticket "${ticket.id}" has expired and is no longer accepting replies.`)
         }
 
-        // 9. Derive a deterministic, Firestore-safe messageKey for idempotency.
-        const idempotencySource = email.messageId
-            ? email.messageId.trim()
-            : emailBuffer
-        const messageKey = createHash("sha256").update(idempotencySource).digest("hex")
+        // 9. Derive a deterministic, Firestore-safe messageKey from the raw
+        //    email bytes for idempotency and data integrity.
+        const messageKey = createHash("sha256").update(emailBuffer).digest("hex")
 
         // 10. Validate that the sender matches professorKey or assignedRespondentKeys.
         //     Expected return shape: { allowed: boolean, senderKey: string | null }
