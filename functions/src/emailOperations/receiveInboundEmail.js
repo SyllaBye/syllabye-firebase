@@ -1,3 +1,4 @@
+const { createHash } = require("crypto")
 const { onRequest } = require("firebase-functions/v2/https")
 const {
     AWS_ACCESS_KEY_ID,
@@ -68,7 +69,8 @@ exports.receiveInboundEmail = onRequest({
             throw new Error("Expected exactly one Syllabye reply address.")
         }
 
-        const recipient = replyRecipients[0].trim().toLowerCase()
+        // Preserve local-part casing so case-sensitive ticketKeys still match.
+        const recipient = replyRecipients[0].trim()
 
         // 5. Download the original email from S3.
         const emailBuffer = await downloadRawEmailFromS3(
@@ -83,27 +85,53 @@ exports.receiveInboundEmail = onRequest({
         // 7. Find the ticket associated with the envelope recipient address.
         const ticket = await findTicketByReplyAddress(recipient)
 
-        // 8. Validate that the sender is authorized to reply to the ticket.
-        await validateTicketEmailSender(email.sender, ticket)
+        // 8. Reject replies for expired tickets.
+        const expiresAt = ticket.data()?.expiresAt
+        if (!expiresAt || typeof expiresAt.toMillis !== "function") {
+            throw new Error(`Ticket "${ticket.id}" is missing a valid expiresAt timestamp.`)
+        }
 
-        // 9. Upload the original email to Firebase Storage.
-        const storagePath = await uploadRawEmailToStorage(
+        if (Date.now() > expiresAt.toMillis()) {
+            throw new Error(`Ticket "${ticket.id}" has expired and is no longer accepting replies.`)
+        }
+
+        // 9. Derive a deterministic, Firestore-safe messageKey for idempotency.
+        const idempotencySource = email.messageId
+            ? email.messageId.trim()
+            : emailBuffer
+        const messageKey = createHash("sha256").update(idempotencySource).digest("hex")
+
+        // 10. Validate that the sender matches professorKey or assignedRespondentKeys.
+        //     Expected return shape: { allowed: boolean, senderKey: string | null }
+        const { allowed, senderKey } = await validateTicketEmailSender(email.sender, ticket)
+        const status = allowed ? "PENDING" : "DENIED"
+
+        // 11. Upload the original email to Firebase Storage at:
+        //     email-tickets/{ticketKey}/{messageKey}.eml
+        await uploadRawEmailToStorage(
             emailBuffer,
             ticket.id,
-            email.messageId
+            messageKey
         )
 
-        // 10. Create the email message metadata record in Firestore.
-        await createEmailMessageRecord(email, ticket, storagePath)
+        // 12. Create the email message metadata record in Firestore.
+        await createEmailMessageRecord({
+            ticketKey: ticket.id,
+            messageKey,
+            messageId: email.messageId,
+            senderEmail: email.sender,
+            senderKey,
+            status
+        })
 
-        // 11. Delete the temporary S3 object after successful archival.
+        // 13. Delete the temporary S3 object after successful archival.
         await deleteInboundEmailFromS3(
             s3Key,
             AWS_ACCESS_KEY_ID,
             AWS_SECRET_ACCESS_KEY
         )
 
-        // 12. Acknowledge successful processing.
+        // 14. Acknowledge successful processing.
         response.status(200).send("OK")
     } catch (error) {
         console.error("Inbound email processing failed:", error)

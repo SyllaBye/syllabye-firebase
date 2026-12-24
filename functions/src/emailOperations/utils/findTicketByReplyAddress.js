@@ -1,17 +1,18 @@
 const { getFirestore } = require("firebase-admin/firestore")
 
 const db = getFirestore()
+const REPLY_DOMAIN = "@reply.syllabye.org"
 
 
 /**
  * Finds the ticket associated with the given reply address.
  *
- * Queries the email-tickets collection for a document whose replyAddress
- * field matches the given reply address (case-insensitive).
+ * Extracts the ticketKey from "{ticketKey}@reply.syllabye.org" and fetches
+ * the corresponding document directly from the email-tickets collection.
  *
- * @param {string} replyAddress - The reply address (e.g. "ticket-...@reply.syllabye.org").
+ * @param {string} replyAddress - The reply address (e.g. "{ticketKey}@reply.syllabye.org").
  * @returns {Promise<Object>} The matching ticket document snapshot (has .id and .data()).
- * @throws {Error} If the reply address is invalid or no ticket matches.
+ * @throws {Error} If the reply address is invalid or no matching ticket exists.
  */
 async function findTicketByReplyAddress(replyAddress) {
     // 1. Validate the reply address.
@@ -19,23 +20,30 @@ async function findTicketByReplyAddress(replyAddress) {
         throw new Error("A valid reply address is required.")
     }
 
-    // 2. Normalize the reply address for the Firestore lookup.
-    const normalizedReplyAddress = replyAddress.trim().toLowerCase()
+    // 2. Validate the domain and extract the ticketKey (preserving local-part case
+    //    in case ticketKeys are case-sensitive Firestore document IDs).
+    const trimmedReplyAddress = replyAddress.trim()
 
-    // 3. Query the email-tickets collection by replyAddress.
-    const snapshot = await db.collection("email-tickets").where("replyAddress", "==", normalizedReplyAddress).get()
-
-    // 4. Ensure exactly one ticket matches.
-    if (snapshot.empty) {
-        throw new Error(`No ticket found for reply address "${normalizedReplyAddress}".`)
+    if (!trimmedReplyAddress.toLowerCase().endsWith(REPLY_DOMAIN)) {
+        throw new Error(`Reply address "${trimmedReplyAddress}" does not end with "${REPLY_DOMAIN}".`)
     }
 
-    if (snapshot.size > 1) {
-        throw new Error(`Multiple tickets found for reply address "${normalizedReplyAddress}".`)
+    const ticketKey = trimmedReplyAddress.slice(0, -REPLY_DOMAIN.length)
+
+    if (!ticketKey || ticketKey.includes("/")) {
+        throw new Error(`Invalid ticket key extracted from reply address "${trimmedReplyAddress}".`)
+    }
+
+    // 3. Fetch the ticket document directly by ID.
+    const ticketDoc = await db.collection("email-tickets").doc(ticketKey).get()
+
+    // 4. Ensure the ticket exists.
+    if (!ticketDoc.exists) {
+        throw new Error(`No ticket found for ticket key "${ticketKey}".`)
     }
 
     // 5. Return the matching ticket document snapshot.
-    return snapshot.docs[0]
+    return ticketDoc
 }
 
 module.exports = {
