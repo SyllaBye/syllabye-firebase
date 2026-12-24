@@ -34,3 +34,6 @@ scripts/data/
 # Firebase emulator logs
 *-debug.log
 emulator-data/
+
+# Local AI agent workflow rules
+AGENTS.md
