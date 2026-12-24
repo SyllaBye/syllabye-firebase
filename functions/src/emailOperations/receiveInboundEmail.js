@@ -14,6 +14,11 @@ const { uploadRawEmailToStorage } = require("./utils/uploadRawEmailToStorage.js"
 const { createEmailMessageRecord } = require("./utils/createEmailMessageRecord.js")
 const { deleteInboundEmailFromS3 } = require("./utils/deleteInboundEmailFromS3.js")
 
+const INBOUND_EMAIL_BUCKET = "syllabye-inbound-email" // S3 bucket where SES stores inbound emails.
+const AWS_REGION = "us-east-2"                         // AWS region containing the S3 bucket.
+const EXPECTED_TOPIC_ARN = "arn:aws:sns:us-east-2:610641316716:syllabye-inbound-email"
+const REPLY_DOMAIN = "@reply.syllabye.org"
+
 /**
  * Receives and processes inbound email notifications from Amazon SNS.
  *
@@ -31,7 +36,7 @@ exports.receiveInboundEmail = onRequest({
 }, async (request, response) => {
     try {
         // 1. Verify SNS notification authenticity and expected topic.
-        const message = await verifySnsMessage(request.body)
+        const message = await verifySnsMessage(request.body, EXPECTED_TOPIC_ARN)
         const messageType = request.get("x-amz-sns-message-type")
 
         if (message.Type !== messageType) {
@@ -62,7 +67,7 @@ exports.receiveInboundEmail = onRequest({
 
         const replyRecipients = recipients.filter(recipient =>
             typeof recipient === "string" &&
-            recipient.trim().toLowerCase().endsWith("@reply.syllabye.org")
+            recipient.trim().toLowerCase().endsWith(REPLY_DOMAIN)
         )
 
         if (replyRecipients.length !== 1) {
@@ -75,6 +80,8 @@ exports.receiveInboundEmail = onRequest({
         // 5. Download the original email from S3.
         const emailBuffer = await downloadRawEmailFromS3(
             s3Key,
+            INBOUND_EMAIL_BUCKET,
+            AWS_REGION,
             AWS_ACCESS_KEY_ID,
             AWS_SECRET_ACCESS_KEY
         )
@@ -83,7 +90,7 @@ exports.receiveInboundEmail = onRequest({
         const email = await parseEmailMetadata(emailBuffer)
 
         // 7. Find the ticket associated with the envelope recipient address.
-        const ticket = await findTicketByReplyAddress(recipient)
+        const ticket = await findTicketByReplyAddress(recipient, REPLY_DOMAIN)
 
         // 8. Reject replies for expired tickets.
         const expiresAt = ticket.data()?.expiresAt
@@ -125,6 +132,8 @@ exports.receiveInboundEmail = onRequest({
         // 13. Delete the temporary S3 object after successful archival.
         await deleteInboundEmailFromS3(
             s3Key,
+            INBOUND_EMAIL_BUCKET,
+            AWS_REGION,
             AWS_ACCESS_KEY_ID,
             AWS_SECRET_ACCESS_KEY
         )

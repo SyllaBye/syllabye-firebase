@@ -1,34 +1,39 @@
 const { getFirestore } = require("firebase-admin/firestore")
 
 const db = getFirestore()
-const REPLY_DOMAIN = "@reply.syllabye.org"
 
 
 /**
  * Finds the ticket associated with the given reply address.
  *
- * Extracts the ticketKey from "{ticketKey}@reply.syllabye.org" and fetches
+ * Extracts the ticketKey from "{ticketKey}{replyDomain}" and fetches
  * the corresponding document directly from the email-tickets collection.
  *
  * @param {string} replyAddress - The reply address (e.g. "{ticketKey}@reply.syllabye.org").
+ * @param {string} replyDomain - The expected reply domain suffix (e.g. "@reply.syllabye.org").
  * @returns {Promise<Object>} The matching ticket document snapshot (has .id and .data()).
  * @throws {Error} If the reply address is invalid or no matching ticket exists.
  */
-async function findTicketByReplyAddress(replyAddress) {
-    // 1. Validate the reply address.
+async function findTicketByReplyAddress(replyAddress, replyDomain) {
+    // 1. Validate the inputs.
     if (typeof replyAddress !== "string" || !replyAddress.trim()) {
         throw new Error("A valid reply address is required.")
+    }
+
+    if (typeof replyDomain !== "string" || !replyDomain.trim()) {
+        throw new Error("A valid reply domain is required.")
     }
 
     // 2. Validate the domain and extract the ticketKey (preserving local-part case
     //    in case ticketKeys are case-sensitive Firestore document IDs).
     const trimmedReplyAddress = replyAddress.trim()
+    const normalizedReplyDomain = replyDomain.trim().toLowerCase()
 
-    if (!trimmedReplyAddress.toLowerCase().endsWith(REPLY_DOMAIN)) {
-        throw new Error(`Reply address "${trimmedReplyAddress}" does not end with "${REPLY_DOMAIN}".`)
+    if (!trimmedReplyAddress.toLowerCase().endsWith(normalizedReplyDomain)) {
+        throw new Error(`Reply address "${trimmedReplyAddress}" does not end with "${normalizedReplyDomain}".`)
     }
 
-    const ticketKey = trimmedReplyAddress.slice(0, -REPLY_DOMAIN.length)
+    const ticketKey = trimmedReplyAddress.slice(0, -normalizedReplyDomain.length)
 
     if (!ticketKey || ticketKey.includes("/")) {
         throw new Error(`Invalid ticket key extracted from reply address "${trimmedReplyAddress}".`)
