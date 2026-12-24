@@ -1,3 +1,8 @@
+import { useState } from "react";
+import { ChevronDown, ChevronUp, Filter } from "lucide-react";
+
+import { Button } from "@/shadcn/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/shadcn/ui/collapsible";
 import { Input } from "@/shadcn/ui/input";
 import { Label } from "@/shadcn/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shadcn/ui/select";
@@ -9,10 +14,16 @@ import { cn } from "cn";
 // FILTER CONSTANTS & HELPERS
 // --------------------------------------------------
 
-const RECENT_REMINDER_WARNING_DAYS = 2;
-export const NEVER_REMINDED_SLIDER_VALUE = 31;
+const RECENT_REMINDER_WARNING_DAYS = 2;    // Slider <= 2 days turns red to warn about recent reminders.
+export const NEVER_REMINDED_SLIDER_VALUE = 31; // Top stop above 30 days; filters strictly to never-reminded.
 
-export function formatSliderLabel(sliderValue) {
+/**
+ * Formats the current slider numeric stop into a human-readable label.
+ *
+ * @param {number} sliderValue - Current slider value (0..31).
+ * @returns {string} Display label shown above the slider.
+ */
+function formatSliderLabel(sliderValue) {
     if (sliderValue >= NEVER_REMINDED_SLIDER_VALUE) {
         return "Never reminded";
     }
@@ -29,6 +40,10 @@ export function formatSliderLabel(sliderValue) {
 // COMPONENT
 // --------------------------------------------------
 
+/**
+ * Self-contained collapsible Email Center filter bar (summary, toggle,
+ * Collection Period select, Search input, and Last Reminded slider).
+ */
 function EmailCenterFilters({
     periods,
     periodId,
@@ -37,80 +52,109 @@ function EmailCenterFilters({
     onSearchChange,
     sliderDays,
     onSliderDaysChange,
+    defaultOpen = true,
 }) {
+    const [isOpen, setIsOpen] = useState(defaultOpen); // Owns filter bar expand/collapse state.
+
+    // Turn the slider red when recent reminders (<= 2 days) are included.
     const isRecentWarning = sliderDays <= RECENT_REMINDER_WARNING_DAYS;
 
+    const activePeriodLabel = periods.find((period) => period.value === periodId)?.label ?? null;
+    const filterSummary = [
+        activePeriodLabel,
+        searchQuery.trim() ? `"${searchQuery.trim()}"` : null,
+        sliderDays > 0 ? formatSliderLabel(sliderDays) : null,
+    ].filter(Boolean).join(" · ");
+
     return (
-        <div className="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-3 md:items-start">
-            <div className="space-y-1 mx-1">
-                <Label htmlFor="email-center-period">Collection Period</Label>
-                <Select
-                    value={periodId}
-                    onValueChange={onPeriodChange}
-                    items={periods}
+        <Collapsible open={isOpen} onOpenChange={setIsOpen} className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+                <span className="hidden text-sm text-muted-foreground md:inline">
+                    {filterSummary}
+                </span>
+
+                <CollapsibleTrigger
+                    render={<Button variant="ghost" className="ml-auto" />}
                 >
-                    <SelectTrigger id="email-center-period" className="h-8 w-full bg-background">
-                        <SelectValue placeholder="Select a period" />
-                    </SelectTrigger>
-
-                    <SelectContent>
-                        {periods.map((period) => (
-                            <SelectItem key={period.value} value={period.value}>
-                                {period.label}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
+                    <Filter className="h-4 w-4" />
+                    Filters
+                    {isOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                </CollapsibleTrigger>
             </div>
 
-            <div className="space-y-1 mx-1">
-                <Label htmlFor="email-center-search">Search Professor</Label>
-                <Input
-                    id="email-center-search"
-                    type="search"
-                    value={searchQuery}
-                    onChange={(event) => onSearchChange(event.target.value)}
-                    placeholder="Search name or email..."
-                    className="h-8 bg-background"
-                />
-            </div>
+            <CollapsibleContent>
+                <div className="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-3 md:items-start">
+                    <div className="space-y-1 mx-1">
+                        <Label htmlFor="email-center-period">Collection Period</Label>
+                        <Select
+                            value={periodId}
+                            onValueChange={onPeriodChange}
+                            items={periods}
+                        >
+                            <SelectTrigger id="email-center-period" className="h-8 w-full bg-background">
+                                <SelectValue placeholder="Select a period" />
+                            </SelectTrigger>
 
-            <div className="space-y-1.5 mx-1">
-                <div className="flex items-center justify-between gap-2">
-                    <Label htmlFor="email-center-last-reminded">Last Reminded</Label>
-                    <span
-                        className={cn(
-                            "text-xs font-medium",
-                            isRecentWarning ? "text-destructive" : "text-muted-foreground"
-                        )}
-                    >
-                        {formatSliderLabel(sliderDays)}
-                    </span>
+                            <SelectContent>
+                                {periods.map((period) => (
+                                    <SelectItem key={period.value} value={period.value}>
+                                        {period.label}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+
+                    <div className="space-y-1 mx-1">
+                        <Label htmlFor="email-center-search">Search Professor</Label>
+                        <Input
+                            id="email-center-search"
+                            type="search"
+                            value={searchQuery}
+                            onChange={(event) => onSearchChange(event.target.value)}
+                            placeholder="Search name or email..."
+                            className="h-8 bg-background"
+                        />
+                    </div>
+
+                    <div className="space-y-1.5 mx-1">
+                        <div className="flex items-center justify-between gap-2">
+                            <Label htmlFor="email-center-last-reminded">Last Reminded</Label>
+                            <span
+                                className={cn(
+                                    "text-xs font-medium",
+                                    isRecentWarning ? "text-destructive" : "text-muted-foreground"
+                                )}
+                            >
+                                {formatSliderLabel(sliderDays)}
+                            </span>
+                        </div>
+
+                        <Slider
+                            id="email-center-last-reminded"
+                            min={0}
+                            max={NEVER_REMINDED_SLIDER_VALUE}
+                            step={1}
+                            value={[sliderDays]}
+                            onValueChange={(nextValue) => {
+                                const value = Array.isArray(nextValue) ? nextValue[0] : nextValue;
+                                onSliderDaysChange(value);
+                            }}
+                            className={cn(
+                                "py-1.5 [&_[data-slot=slider-track]]:h-2 [&_[data-slot=slider-track]]:border [&_[data-slot=slider-track]]:border-input [&_[data-slot=slider-track]]:bg-background [&_[data-slot=slider-thumb]]:size-4",
+                                isRecentWarning &&
+                                    "[&_[data-slot=slider-range]]:bg-destructive [&_[data-slot=slider-thumb]]:border-destructive [&_[data-slot=slider-thumb]]:ring-destructive/40"
+                            )}
+                        />
+
+                        <div className="flex items-center justify-between text-xs text-muted-foreground">
+                            <span>0</span>
+                            <span>&infin;</span>
+                        </div>
+                    </div>
                 </div>
-
-                <Slider
-                    id="email-center-last-reminded"
-                    min={0}
-                    max={NEVER_REMINDED_SLIDER_VALUE}
-                    step={1}
-                    value={[sliderDays]}
-                    onValueChange={(nextValue) => {
-                        const value = Array.isArray(nextValue) ? nextValue[0] : nextValue;
-                        onSliderDaysChange(value);
-                    }}
-                    className={cn(
-                        "py-1.5 [&_[data-slot=slider-track]]:h-2 [&_[data-slot=slider-track]]:border [&_[data-slot=slider-track]]:border-input [&_[data-slot=slider-track]]:bg-background [&_[data-slot=slider-thumb]]:size-4",
-                        isRecentWarning &&
-                            "[&_[data-slot=slider-range]]:bg-destructive [&_[data-slot=slider-thumb]]:border-destructive [&_[data-slot=slider-thumb]]:ring-destructive/40"
-                    )}
-                />
-
-                <div className="flex items-center justify-between text-xs text-muted-foreground">
-                    <span>0</span>
-                    <span>&infin;</span>
-                </div>
-            </div>
-        </div>
+            </CollapsibleContent>
+        </Collapsible>
     );
 }
 

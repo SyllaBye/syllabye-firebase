@@ -1,13 +1,11 @@
 import { useMemo, useState } from "react";
-import { ChevronDown, ChevronUp, Filter } from "lucide-react";
 
-import { Button } from "@/shadcn/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shadcn/ui/card";
 
 import EmailCenterFilters, {
     NEVER_REMINDED_SLIDER_VALUE,
-    formatSliderLabel,
 } from "@/components/emailCenter/EmailCenterFilters";
+import ProfessorTransferList from "@/components/emailCenter/ProfessorTransferList";
 import { COLLECTION_PERIODS, MOCK_DEVELOPERS, MOCK_PROFESSORS } from "@/components/emailCenter/mockEmailCenterData";
 
 
@@ -17,6 +15,12 @@ import { COLLECTION_PERIODS, MOCK_DEVELOPERS, MOCK_PROFESSORS } from "@/componen
 
 const MS_PER_DAY = 86_400_000;
 
+/**
+ * Calculates whole days elapsed since a Firestore Timestamp, Date, or ISO string.
+ *
+ * @param {*} dateValue - Timestamp value to measure from.
+ * @returns {number|null} Whole days elapsed, or null when missing/invalid.
+ */
 function getDaysSinceDate(dateValue) {
     if (!dateValue) {
         return null;
@@ -34,6 +38,20 @@ function getDaysSinceDate(dateValue) {
 }
 
 
+/**
+ * Comparator sorting professors alphabetically by Last, First, then email.
+ */
+function sortByLastFirst(a, b) {
+    const lastCmp = a.nameLast.localeCompare(b.nameLast);
+    if (lastCmp !== 0) return lastCmp;
+
+    const firstCmp = a.nameFirst.localeCompare(b.nameFirst);
+    if (firstCmp !== 0) return firstCmp;
+
+    return a.email.localeCompare(b.email);
+}
+
+
 // --------------------------------------------------
 // PAGE COMPONENT
 // --------------------------------------------------
@@ -44,13 +62,14 @@ function EmailCenter() {
     // PAGE STATE
     // --------------------------------------------------
 
-    const [displayFilters, setDisplayFilters] = useState(true);
     const [periodId, setPeriodId] = useState(COLLECTION_PERIODS[0].value);
     const [searchQuery, setSearchQuery] = useState("");
-    const [sliderDays, setSliderDays] = useState(0);
-    const [selectedProfessorIds, setSelectedProfessorIds] = useState([]);
-    const [selectedDeveloperIds, setSelectedDeveloperIds] = useState([]);
-    const [customNote, setCustomNote] = useState("");
+    const [sliderDays, setSliderDays] = useState(0);                  // 0 = all, 1..30 = min days since reminded, 31 = never reminded.
+    const [selectedProfessorIds, setSelectedProfessorIds] = useState([]);       // Professors staged in the right (Selected) panel.
+    const [highlightedAvailableIds, setHighlightedAvailableIds] = useState([]); // Checked rows in the left (Available) panel.
+    const [highlightedSelectedIds, setHighlightedSelectedIds] = useState([]);   // Checked rows in the right (Selected) panel.
+    const [selectedDeveloperIds, setSelectedDeveloperIds] = useState([]);       // Developer user IDs added to Reply Recipients.
+    const [customNote, setCustomNote] = useState("");                           // Optional plain-text note appended to reminder emails.
 
 
     // --------------------------------------------------
@@ -109,8 +128,21 @@ function EmailCenter() {
             }
 
             return true;
-        });
+        }).sort(sortByLastFirst);
     }, [periodId, selectedIdSet, searchQuery, sliderDays]);
+
+    const selectedProfessors = useMemo(
+        () => MOCK_PROFESSORS
+            .filter((professor) => professor.periodId === periodId && selectedIdSet.has(professor.id))
+            .sort(sortByLastFirst),
+        [periodId, selectedIdSet]
+    );
+
+    // Keep only highlighted IDs that still match the current filter criteria.
+    const visibleAvailableHighlights = useMemo(() => {
+        const visibleIds = new Set(filteredAvailableProfessors.map((professor) => professor.id));
+        return highlightedAvailableIds.filter((id) => visibleIds.has(id));
+    }, [filteredAvailableProfessors, highlightedAvailableIds]);
 
 
     // --------------------------------------------------
@@ -124,13 +156,29 @@ function EmailCenter() {
 
         setPeriodId(nextPeriodId);
         setSelectedProfessorIds([]);
+        setHighlightedAvailableIds([]);
+        setHighlightedSelectedIds([]);
     }
 
-    const filterSummary = [
-        activePeriod.label,
-        searchQuery.trim() ? `"${searchQuery.trim()}"` : null,
-        sliderDays > 0 ? formatSliderLabel(sliderDays) : null,
-    ].filter(Boolean).join(" · ");
+    function toggleIdInList(setter, id) {
+        setter((prev) => (
+            prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+        ));
+    }
+
+    function handleMoveRight() {
+        if (visibleAvailableHighlights.length === 0) return;
+        const movingSet = new Set(visibleAvailableHighlights);
+        setSelectedProfessorIds((prev) => [...new Set([...prev, ...movingSet])]);
+        setHighlightedAvailableIds((prev) => prev.filter((id) => !movingSet.has(id)));
+    }
+
+    function handleMoveLeft() {
+        if (highlightedSelectedIds.length === 0) return;
+        const movingSet = new Set(highlightedSelectedIds);
+        setSelectedProfessorIds((prev) => prev.filter((id) => !movingSet.has(id)));
+        setHighlightedSelectedIds([]);
+    }
 
 
     // --------------------------------------------------
@@ -145,50 +193,39 @@ function EmailCenter() {
 
             <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
                 <Card className="overflow-hidden py-0 rounded-none shadow-none md:rounded-xl md:pb-4">
-                    <CardHeader className="py-3 gap-y-3 bg-muted/100 rounded-none md:rounded-t-xl">
-                        <div className="flex items-center justify-between gap-2">
-                            <span className="hidden text-sm text-muted-foreground md:inline">
-                                {filterSummary}
-                            </span>
-
-                            <Button
-                                variant="ghost"
-                                onClick={() => setDisplayFilters((prev) => !prev)}
-                                className="ml-auto"
-                            >
-                                <Filter className="h-4 w-4" />
-                                Filters
-                                {displayFilters ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-                            </Button>
-                        </div>
-
-                        <div className={displayFilters ? "" : "hidden"}>
-                            <EmailCenterFilters
-                                periods={COLLECTION_PERIODS}
-                                periodId={periodId}
-                                onPeriodChange={handlePeriodChange}
-                                searchQuery={searchQuery}
-                                onSearchChange={setSearchQuery}
-                                sliderDays={sliderDays}
-                                onSliderDaysChange={setSliderDays}
-                            />
-                        </div>
+                    <CardHeader className="py-3 bg-muted/100 rounded-none md:rounded-t-xl">
+                        <EmailCenterFilters
+                            periods={COLLECTION_PERIODS}
+                            periodId={periodId}
+                            onPeriodChange={handlePeriodChange}
+                            searchQuery={searchQuery}
+                            onSearchChange={setSearchQuery}
+                            sliderDays={sliderDays}
+                            onSliderDaysChange={setSliderDays}
+                        />
                     </CardHeader>
 
-                    <CardContent className="space-y-2 py-6 text-sm text-muted-foreground">
-                        <p>
-                            Available professors matching filters: <span className="font-medium text-foreground">{filteredAvailableProfessors.length}</span>
-                        </p>
-                        <ul className="list-disc pl-5">
-                            {filteredAvailableProfessors.map((professor) => (
-                                <li key={professor.id}>
-                                    {professor.nameLast}, {professor.nameFirst} ({professor.email})
-                                </li>
-                            ))}
-                        </ul>
-                        <p className="pt-2 text-xs">
-                            Stage 3 will replace this placeholder list with the dual-listbox transfer selector.
-                        </p>
+                    <CardContent className="pt-4 px-3 md:px-4 md:pt-6">
+                        <ProfessorTransferList
+                            availableProfessors={filteredAvailableProfessors}
+                            selectedProfessors={selectedProfessors}
+                            highlightedAvailableIds={visibleAvailableHighlights}
+                            highlightedSelectedIds={highlightedSelectedIds}
+                            onToggleAvailable={(id) => toggleIdInList(setHighlightedAvailableIds, id)}
+                            onToggleSelected={(id) => toggleIdInList(setHighlightedSelectedIds, id)}
+                            onToggleSelectAllAvailable={(checked) => (
+                                setHighlightedAvailableIds(
+                                    checked ? filteredAvailableProfessors.map((professor) => professor.id) : []
+                                )
+                            )}
+                            onToggleSelectAllSelected={(checked) => (
+                                setHighlightedSelectedIds(
+                                    checked ? selectedProfessors.map((professor) => professor.id) : []
+                                )
+                            )}
+                            onMoveRight={handleMoveRight}
+                            onMoveLeft={handleMoveLeft}
+                        />
                     </CardContent>
                 </Card>
 

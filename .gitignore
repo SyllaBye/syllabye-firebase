@@ -35,5 +35,5 @@ scripts/data/
 *-debug.log
 emulator-data/
 
-# Local AI agent workflow rules
-AGENTS.md
+# Local AI agent rules and notes
+.agents/
