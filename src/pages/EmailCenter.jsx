@@ -1,12 +1,12 @@
 import { useMemo, useState } from "react";
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shadcn/ui/card";
+import { Card, CardContent, CardHeader } from "@/shadcn/ui/card";
 
+import BatchSettingsSidebar from "@/components/emailCenter/BatchSettingsSidebar";
 import EmailCenterFilters, {
     NEVER_REMINDED_SLIDER_VALUE,
 } from "@/components/emailCenter/EmailCenterFilters";
 import ProfessorTransferList from "@/components/emailCenter/ProfessorTransferList";
-import ReplyRecipientsPicker from "@/components/emailCenter/ReplyRecipientsPicker";
 import { COLLECTION_PERIODS, MOCK_PROFESSORS } from "@/components/emailCenter/mockEmailCenterData";
 
 
@@ -230,36 +230,21 @@ function EmailCenter() {
                     </CardContent>
                 </Card>
 
-                <Card className="overflow-hidden py-0 rounded-none shadow-none md:rounded-xl lg:sticky lg:top-18">
-                    <CardHeader className="py-3 gap-y-1 bg-muted/100 rounded-none md:rounded-t-xl">
-                        <CardTitle className="text-base">
-                            Batch Reminder Settings
-                        </CardTitle>
-                        <CardDescription>
-                            Expires {activePeriod.expirationLabel} (read-only)
-                        </CardDescription>
-                    </CardHeader>
-
-                    <CardContent className="space-y-4 py-4 text-sm text-muted-foreground">
-                        <p>
-                            Selected recipients: {selectedProfessorIds.length}
-                        </p>
-
-                        <ReplyRecipientsPicker
-                            selectedDeveloperIds={selectedDeveloperIds}
-                            onAddDeveloper={(id) => (
-                                setSelectedDeveloperIds((prev) => (prev.includes(id) ? prev : [...prev, id]))
-                            )}
-                            onRemoveDeveloper={(id) => (
-                                setSelectedDeveloperIds((prev) => prev.filter((item) => item !== id))
-                            )}
-                        />
-
-                        <p>
-                            Custom note length: {customNote.length}
-                        </p>
-                    </CardContent>
-                </Card>
+                <BatchSettingsSidebar
+                    expirationLabel={activePeriod.expirationLabel}
+                    selectedProfessors={selectedProfessors}
+                    selectedDeveloperIds={selectedDeveloperIds}
+                    onAddDeveloper={(id) => (
+                        setSelectedDeveloperIds((prev) => (prev.includes(id) ? prev : [...prev, id]))
+                    )}
+                    onRemoveDeveloper={(id) => (
+                        setSelectedDeveloperIds((prev) => prev.filter((item) => item !== id))
+                    )}
+                    customNote={customNote}
+                    onCustomNoteChange={setCustomNote}
+                    onOpenPreview={() => {}}
+                    onOpenConfirm={() => {}}
+                />
             </div>
         </div>
     );

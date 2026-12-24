@@ -86,13 +86,22 @@ function ReplyRecipientsPicker({
 
                 <Button
                     type="button"
-                    variant="outline"
+                    variant={isPickerOpen ? "ghost" : "outline"}
                     size="xs"
-                    disabled={!hasRemainingDevelopers}
+                    disabled={!isPickerOpen && !hasRemainingDevelopers}
                     onClick={() => setIsPickerOpen((prev) => !prev)}
                 >
-                    <Plus className="h-3.5 w-3.5" />
-                    Add
+                    {isPickerOpen ? (
+                        <>
+                            <X className="h-3.5 w-3.5" />
+                            Cancel
+                        </>
+                    ) : (
+                        <>
+                            <Plus className="h-3.5 w-3.5" />
+                            Add
+                        </>
+                    )}
                 </Button>
             </div>
 
@@ -119,21 +128,29 @@ function ReplyRecipientsPicker({
             </div>
 
             {isPickerOpen && (
-                <SelectUser
-                    activeDeveloper={true}
-                    excludeIds={excludedIds}
-                    value={null}
-                    onValueChange={(result) => {
-                        if (!result?.value) return;
-                        onAddDeveloper(result.value);
-                        setIsPickerOpen(false);
+                <div
+                    onKeyDown={(event) => {
+                        if (event.key === "Escape") {
+                            setIsPickerOpen(false);
+                        }
                     }}
-                    selectionMode="optional"
-                    placeholder="Search developer by name or email..."
-                    showClear={false}
-                    autoFocus
-                    className="w-full"
-                />
+                >
+                    <SelectUser
+                        activeDeveloper={true}
+                        excludeIds={excludedIds}
+                        value={null}
+                        onValueChange={(result) => {
+                            if (!result?.value) return;
+                            onAddDeveloper(result.value);
+                            setIsPickerOpen(false);
+                        }}
+                        selectionMode="optional"
+                        placeholder="Search developer by name or email..."
+                        showClear={false}
+                        autoFocus
+                        className="w-full"
+                    />
+                </div>
             )}
         </div>
     );
