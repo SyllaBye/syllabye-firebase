@@ -172,6 +172,7 @@ test("emailOperations layout has no stale flat files in utils/, valid requires, 
 
 test("config exports expected Syllabye email constants", () => {
     assert.strictEqual(config.SYSTEM_FROM_ADDRESS, "no-reply@syllabye.org")
+    assert.strictEqual(config.REMINDER_FROM_ADDRESS, "reminder@syllabye.org")
     assert.strictEqual(config.SUPPORT_EMAIL, "support@syllabye.org")
     assert.strictEqual(config.REPLY_DOMAIN, "@reply.syllabye.org")
     assert.strictEqual(config.APP_URL, "https://syllabye.org")
@@ -780,7 +781,7 @@ test("receiveInboundEmail handles missing ticket, expired ticket, SNS retry, den
         const broadcast = events.find(e => e.type === "broadcast")
         assert.ok(broadcast)
         assert.deepStrictEqual(broadcast.recipientEmails, ["staff@example.edu"])
-        assert.strictEqual(broadcast.fromAddress, "CaseTicket@reply.syllabye.org")
+        assert.strictEqual(broadcast.fromAddress, "reminder@syllabye.org")
         assert.ok(events.some(e => e.type === "deleteS3"))
     }
 
@@ -1061,7 +1062,7 @@ test("sendSyllabusReminders creates semesterKey tickets, filters respondents to 
     )
     assert.strictEqual(storedTicket.semesterKey, "2027_1")
     assert.deepStrictEqual(storedTicket.assignedRespondentKeys, ["dev1"])
-    assert.strictEqual(broadcasts[0].fromAddress, "ticket-1@reply.syllabye.org")
+    assert.strictEqual(broadcasts[0].fromAddress, "reminder@syllabye.org")
     const rawFrom = broadcasts[0].rawEmailBuffer.toString("utf8")
     assert.ok(
         rawFrom.includes("Alex Admin via SyllaBye") ||

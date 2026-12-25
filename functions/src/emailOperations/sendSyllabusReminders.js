@@ -11,6 +11,7 @@ const {
     AWS_REGION,
     REPLY_DOMAIN,
     SYSTEM_FROM_ADDRESS,
+    REMINDER_FROM_ADDRESS,
     APP_URL
 } = require("./config.js")
 const { renderTemplate } = require("./templates/index.js")
@@ -380,7 +381,7 @@ exports.sendSyllabusReminders = onCall({
             const fromName = safeAdminName ? `${safeAdminName} via SyllaBye` : "SyllaBye"
             const messageId = `<${randomUUID()}${REPLY_DOMAIN}>`
             const rawEmailBuffer = composeRawEmail({
-                from: replyAddress,
+                from: REMINDER_FROM_ADDRESS,
                 fromName,
                 to: professorEmail,
                 replyTo: replyAddress,
@@ -405,7 +406,7 @@ exports.sendSyllabusReminders = onCall({
                 ticketKey,
                 messageKey,
                 recipientEmails: [professorEmail],
-                fromAddress: replyAddress,
+                fromAddress: REMINDER_FROM_ADDRESS,
                 rawEmailBuffer,
                 ...awsConfig
             })

@@ -60,7 +60,6 @@ async function sendRawEmailViaSes({
     const resolvedAccessKeyId = resolveCredential(accessKeyId, "accessKeyId")
     const resolvedSecretAccessKey = resolveCredential(secretAccessKey, "secretAccessKey")
 
-    const cleanFromAddress = fromAddress.trim()
     const cleanRecipientEmail = recipientEmail.trim().toLowerCase()
 
     // 3. Initialize the SESv2 client with the resolved credentials.
@@ -72,9 +71,8 @@ async function sendRawEmailViaSes({
         }
     })
 
-    // 4. Build the raw SendEmail command for the single envelope recipient.
+    // 4. Build the raw SendEmail command; omit FromEmailAddress so SES preserves the raw MIME From display name.
     const command = new SendEmailCommand({
-        FromEmailAddress: cleanFromAddress,
         Destination: {
             ToAddresses: [cleanRecipientEmail]
         },

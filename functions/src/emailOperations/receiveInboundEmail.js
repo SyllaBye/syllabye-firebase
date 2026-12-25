@@ -10,6 +10,7 @@ const {
     EXPECTED_TOPIC_ARN,
     REPLY_DOMAIN,
     SYSTEM_FROM_ADDRESS,
+    REMINDER_FROM_ADDRESS,
     SUPPORT_EMAIL
 } = require("./config.js")
 const { verifySnsMessage } = require("./utils/inbound/verifySnsMessage.js")
@@ -213,7 +214,9 @@ exports.receiveInboundEmail = onRequest({
                 status: "SUCCESS"
             })
         } else {
-            const displayName = `${senderName || email.senderName || email.sender} via Syllabye`
+            const rawSenderName = senderName || email.senderName || email.sender
+            const safeSenderName = rawSenderName.replace(/[\x00-\x1F\x7F<>"]/g, " ").replace(/\s+/g, " ").trim()
+            const displayName = safeSenderName ? `${safeSenderName} via SyllaBye` : "SyllaBye"
             const references = [
                 ...new Set([
                     ...(email.references || []),
@@ -228,9 +231,9 @@ exports.receiveInboundEmail = onRequest({
                 ticketKey: ticket.id,
                 messageKey,
                 recipientEmails,
-                fromAddress: recipient,
+                fromAddress: REMINDER_FROM_ADDRESS,
                 buildRawEmail: recipientEmail => composeRawEmail({
-                    from: recipient,
+                    from: REMINDER_FROM_ADDRESS,
                     fromName: displayName,
                     to: recipientEmail,
                     replyTo: recipient,
