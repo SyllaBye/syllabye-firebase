@@ -19,6 +19,7 @@ import { cn } from "cn";
 
 const RECENT_REMINDER_WARNING_DAYS = 2;    // Slider <= 2 days turns red to warn about recent reminders.
 export const NEVER_REMINDED_SLIDER_VALUE = 31; // Top stop above 30 days; filters strictly to never-reminded.
+const MAX_FILTER_PREVIEW_SEARCH_CHARS = 30;    // Truncates preview text without limiting search input length.
 
 /**
  * Formats the current slider numeric stop into a human-readable label.
@@ -96,21 +97,30 @@ function EmailCenterFilters({
     const activePeriodLabel = isLoadingPeriod
         ? "Loading period..."
         : (periods.find((period) => period.value === periodId)?.label ?? null);
+    const trimmedSearch = searchQuery.trim();
+    const searchSummary = trimmedSearch
+        ? (trimmedSearch.length > MAX_FILTER_PREVIEW_SEARCH_CHARS
+            ? `${trimmedSearch.slice(0, MAX_FILTER_PREVIEW_SEARCH_CHARS)}…`
+            : trimmedSearch)
+        : null;
     const filterSummary = [
         activePeriodLabel,
-        searchQuery.trim() ? `"${searchQuery.trim()}"` : null,
+        searchSummary,
         sliderDays > 0 ? formatSliderLabel(sliderDays) : null,
     ].filter(Boolean).join(" · ");
 
     return (
         <Collapsible open={isOpen} onOpenChange={setIsOpen} className="space-y-3">
             <div className="flex items-center justify-between gap-2">
-                <span className="hidden text-sm text-muted-foreground md:inline">
+                <span
+                    className="hidden min-w-0 truncate text-sm text-muted-foreground md:inline"
+                    title={filterSummary}
+                >
                     {filterSummary}
                 </span>
 
                 <CollapsibleTrigger
-                    render={<Button variant="ghost" className="ml-auto" />}
+                    render={<Button variant="ghost" className="ml-auto shrink-0" />}
                 >
                     <Filter className="h-4 w-4" />
                     Filters

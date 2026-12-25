@@ -1,4 +1,4 @@
-import { Eye, Send } from "lucide-react";
+import { Eye, Info, Send } from "lucide-react";
 
 import { Button } from "@/shadcn/ui/button";
 import {
@@ -10,12 +10,18 @@ import {
 } from "@/shadcn/ui/card";
 import { Label } from "@/shadcn/ui/label";
 import { Textarea } from "@/shadcn/ui/textarea";
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipProvider,
+    TooltipTrigger,
+} from "@/shadcn/ui/tooltip";
 
 import ReplyRecipientsPicker from "@/components/emailCenter/ReplyRecipientsPicker";
 
 
 // Generous plain-text limit so the auto-sizing textarea stays bounded inside the sidebar.
-const MAX_CUSTOM_NOTE_LENGTH = 1000;
+const MAX_EXTRA_NOTE_LENGTH = 1000;
 
 
 /**
@@ -26,8 +32,8 @@ const MAX_CUSTOM_NOTE_LENGTH = 1000;
  * @param {string[]} props.selectedDeveloperIds - Developer UIDs added as reply recipients.
  * @param {(id: string) => void} props.onAddDeveloper - Adds a developer UID to reply recipients.
  * @param {(id: string) => void} props.onRemoveDeveloper - Removes a developer UID from reply recipients.
- * @param {string} props.customNote - Optional plain-text note appended to each reminder email.
- * @param {(value: string) => void} props.onCustomNoteChange - Updates the custom note value.
+ * @param {string} props.extraNote - Optional plain-text note appended to each reminder email.
+ * @param {(value: string) => void} props.onExtraNoteChange - Updates the extra note value.
  * @param {() => void} props.onOpenPreview - Opens the email preview dialog.
  * @param {() => void} props.onOpenConfirm - Opens the send confirmation dialog.
  */
@@ -36,20 +42,14 @@ export default function BatchSettingsSidebar({
     selectedDeveloperIds,
     onAddDeveloper,
     onRemoveDeveloper,
-    customNote,
-    onCustomNoteChange,
+    extraNote,
+    onExtraNoteChange,
     onOpenPreview,
     onOpenConfirm,
 }) {
     // Split selected professors into first-time vs follow-up based on lastRemindedAt.
     const firstTimeCount = selectedProfessors.filter((prof) => !prof.lastRemindedAt).length;
     const followUpCount = selectedProfessors.length - firstTimeCount;
-    const isMultiRecipient = selectedProfessors.length > 1;
-    const noteLabel = selectedProfessors.length === 1
-        ? `Note for ${selectedProfessors[0].nameLast}, ${selectedProfessors[0].nameFirst}`
-        : isMultiRecipient
-            ? `Note for all ${selectedProfessors.length} emails`
-            : "Custom Note";
 
     return (
         <Card className="overflow-hidden py-0 rounded-none shadow-none md:rounded-xl lg:sticky lg:top-18">
@@ -110,29 +110,49 @@ export default function BatchSettingsSidebar({
                 <Card size="sm" className="bg-muted/30 shadow-none">
                     <CardContent className="space-y-2">
                         <div className="flex items-center justify-between gap-2">
-                            <Label
-                                htmlFor="batch-custom-note"
-                                className={`text-sm font-medium ${isMultiRecipient ? "text-amber-700 dark:text-amber-400" : ""}`}
-                            >
-                                {noteLabel}
-                                <span className="font-normal text-muted-foreground">(optional)</span>
-                            </Label>
+                            <div className="flex items-center gap-1.5">
+                                <Label htmlFor="batch-extra-note" className="text-sm font-medium">
+                                    Extra Note
+                                    <span className="font-normal text-muted-foreground">(optional)</span>
+                                </Label>
+
+                                <TooltipProvider>
+                                    <Tooltip>
+                                        <TooltipTrigger
+                                            render={
+                                                <Button
+                                                    type="button"
+                                                    variant="ghost"
+                                                    size="icon-xs"
+                                                    className="size-4"
+                                                    aria-label="About extra note"
+                                                />
+                                            }
+                                        >
+                                            <Info className="h-3.5 w-3.5 text-muted-foreground" />
+                                        </TooltipTrigger>
+                                        <TooltipContent>
+                                            This note is included in every email sent in this batch.
+                                        </TooltipContent>
+                                    </Tooltip>
+                                </TooltipProvider>
+                            </div>
                             <span
                                 className={`text-xs tabular-nums ${
-                                    customNote.length >= MAX_CUSTOM_NOTE_LENGTH
+                                    extraNote.length >= MAX_EXTRA_NOTE_LENGTH
                                         ? "font-medium text-destructive"
                                         : "text-muted-foreground"
                                 }`}
                             >
-                                {customNote.length} / {MAX_CUSTOM_NOTE_LENGTH}
+                                {extraNote.length} / {MAX_EXTRA_NOTE_LENGTH}
                             </span>
                         </div>
                         <Textarea
-                            id="batch-custom-note"
-                            value={customNote}
-                            maxLength={MAX_CUSTOM_NOTE_LENGTH}
+                            id="batch-extra-note"
+                            value={extraNote}
+                            maxLength={MAX_EXTRA_NOTE_LENGTH}
                             onChange={(event) => (
-                                onCustomNoteChange(event.target.value.slice(0, MAX_CUSTOM_NOTE_LENGTH))
+                                onExtraNoteChange(event.target.value.slice(0, MAX_EXTRA_NOTE_LENGTH))
                             )}
                             placeholder="Add an optional plain-text note included in every reminder..."
                             className="max-h-56 resize-none bg-background"

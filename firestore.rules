@@ -67,5 +67,9 @@ service cloud.firestore {
     match /users/{userId} {
       allow read: if isAuthorized();
     }
+
+    match /email-tickets/{ticketId} {
+      allow read: if isAdmin();
+    }
   }
 }

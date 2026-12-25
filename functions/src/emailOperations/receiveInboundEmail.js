@@ -253,7 +253,7 @@ exports.receiveInboundEmail = onRequest({
     } catch (error) {
         console.error("Inbound email processing failed:", error)
 
-        // Intentionally do not send processingError on transient 500 responses so
+        // Intentionally do not send an error email on transient 500 responses so
         // users are not spammed across automatic Amazon SNS retry attempts.
         response.status(500).send("Email processing failed.")
     }

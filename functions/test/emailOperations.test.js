@@ -194,7 +194,7 @@ test("escapeHtml and textToHtmlParagraphs escape HTML safely", () => {
     assert.strictEqual(textToHtmlParagraphs("   "), "")
 })
 
-test("syllabusReminder renders unified minimal HTML and plain-text fallback with SyllaBye branding, aligned offerings, and escaped customNote", () => {
+test("syllabusReminder renders unified minimal HTML and plain-text fallback with SyllaBye branding, aligned offerings, and escaped extraNote", () => {
     const payload = {
         professorName: "Jane <Doe>",
         senderName: "Alex Admin",
@@ -203,7 +203,7 @@ test("syllabusReminder renders unified minimal HTML and plain-text fallback with
             "CPSC 24500-001: Object-Oriented Programming"
         ],
         appUrl: "https://syllabye.org",
-        customNote: "Please include the grading scale.\n<script>alert('xss')</script>"
+        extraNote: "Please include the grading scale.\n<script>alert('xss')</script>"
     }
 
     const rendered = templates.renderTemplate("syllabusReminder", payload)
@@ -283,13 +283,6 @@ test("notice templates render escaped supportEmail and replyAddress", () => {
         assert.ok(rendered.html.includes("abc&lt;1&gt;@reply.syllabye.org"))
         assert.ok(!rendered.html.includes("abc<1>"))
     }
-
-    const errNotice = templates.renderTemplate("processingError", {
-        supportEmail: "support@syllabye.org"
-    })
-    assert.ok(errNotice.subject.length > 0)
-    assert.ok(errNotice.text.includes("support@syllabye.org"))
-    assert.ok(errNotice.html.includes("mailto:support@syllabye.org"))
 })
 
 test("renderTemplate throws on unknown and prototype template names", () => {
@@ -893,7 +886,7 @@ test("sendSyllabusReminders creates semesterKey tickets, filters respondents to 
         dev1: { email: "dev1@example.edu", nameFirst: "Sam", nameLast: "Dev", activeDeveloper: true },
         nonDev: { email: "staff@example.edu", nameFirst: "Pat", nameLast: "Staff", activeAdmin: true },
         profNew: { email: "prof1@example.edu", nameFirst: "Pat", nameLast: "New" },
-        profPrev: { email: "prof2@example.edu", nameFirst: "Pat", nameLast: "Prev", lastRemindedAt: fakeTimestamp(1_600_000_000_000) },
+        profPrev: { email: "prof2@example.edu", nameFirst: "Pat", nameLast: "Prev" },
         profFail: { email: "prof3@example.edu", nameFirst: "Pat", nameLast: "Fail" },
         profDev: { email: "profdev@example.edu", nameFirst: "Dev", nameLast: "Prof", activeDeveloper: true }
     }
@@ -1044,7 +1037,7 @@ test("sendSyllabusReminders creates semesterKey tickets, filters respondents to 
             professorKeys: ["profNew", "profPrev", "profFail", "missingProf"],
             collectionGroup: "first-eight-and-sixteen",
             assignedRespondentKeys: ["dev1", "nonDev", "dev1", "missing-user"],
-            customNote: "Thanks!"
+            extraNote: "Thanks!"
         }
     })
 
@@ -1058,8 +1051,9 @@ test("sendSyllabusReminders creates semesterKey tickets, filters respondents to 
     const storedTicket = tickets.get("ticket-1")
     assert.deepStrictEqual(
         Object.keys(storedTicket).sort(),
-        ["assignedRespondentKeys", "createdAt", "createdBy", "professorKey", "semesterKey"]
+        ["assignedRespondentKeys", "collectionGroup", "createdAt", "createdBy", "professorKey", "semesterKey"]
     )
+    assert.strictEqual(storedTicket.collectionGroup, "first-eight-and-sixteen")
     assert.strictEqual(storedTicket.semesterKey, "2027_1")
     assert.deepStrictEqual(storedTicket.assignedRespondentKeys, ["dev1"])
     assert.strictEqual(broadcasts[0].fromAddress, "reminder@syllabye.org")
@@ -1069,10 +1063,7 @@ test("sendSyllabusReminders creates semesterKey tickets, filters respondents to 
         rawFrom.includes(Buffer.from("Alex Admin via SyllaBye", "utf8").toString("base64"))
     )
 
-    assert.deepStrictEqual(userUpdates, [
-        { collection: "users", id: "profNew", patch: { lastRemindedAt: "SERVER_TS" } },
-        { collection: "users", id: "profPrev", patch: { lastRemindedAt: "SERVER_TS" } }
-    ])
+    assert.deepStrictEqual(userUpdates, [])
     assert.strictEqual(notices.length, 1)
     assert.deepStrictEqual(notices[0].recipientEmails, ["admin@example.edu", "dev1@example.edu"])
 

@@ -13,7 +13,7 @@ const { formatDisplayName } = require("./utils/shared/reminderHelpers.js")
  * @returns {{
  *     professorName: string,
  *     offerings: string[],
- *     customNote: string
+ *     extraNote: string
  * }} Normalized preview template inputs.
  */
 function validatePreviewPayload(data) {
@@ -31,8 +31,8 @@ function validatePreviewPayload(data) {
         throw new HttpsError("invalid-argument", "offerings must be an array of strings.")
     }
 
-    if (payload.customNote !== undefined && typeof payload.customNote !== "string") {
-        throw new HttpsError("invalid-argument", "customNote must be a string.")
+    if (payload.extraNote !== undefined && typeof payload.extraNote !== "string") {
+        throw new HttpsError("invalid-argument", "extraNote must be a string.")
     }
 
     return {
@@ -40,7 +40,7 @@ function validatePreviewPayload(data) {
         offerings: Array.isArray(payload.offerings)
             ? payload.offerings.map(item => String(item ?? ""))
             : [],
-        customNote: payload.customNote ?? ""
+        extraNote: payload.extraNote ?? ""
     }
 }
 
@@ -62,7 +62,7 @@ exports.previewSyllabusReminder = onCall(async (request) => {
     const {
         professorName,
         offerings,
-        customNote
+        extraNote
     } = validatePreviewPayload(request.data)
 
     // 3. Render the canonical plain-text syllabusReminder template.
@@ -71,6 +71,6 @@ exports.previewSyllabusReminder = onCall(async (request) => {
         senderName,
         offerings,
         appUrl: APP_URL,
-        customNote
+        extraNote
     })
 })

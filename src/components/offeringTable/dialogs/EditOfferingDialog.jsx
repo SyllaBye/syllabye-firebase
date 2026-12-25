@@ -75,7 +75,7 @@ function EditOfferingDialog({ offering, onClose }) {
             + offering.fields.sectionCodeKey;
 
         return (
-            <DialogContent className="min-w-0 sm:max-w-lg" showCloseButton={false}>
+            <DialogContent className="min-w-0 sm:max-w-lg" showCloseButton={!isSubmitting}>
                 <DialogHeader>
                     <DialogTitle>Delete Offering</DialogTitle>
                 </DialogHeader>
@@ -103,7 +103,7 @@ function EditOfferingDialog({ offering, onClose }) {
                     </div>
                 </div>
 
-                <DialogFooter className="flex-row justify-end gap-2">
+                <DialogFooter className="flex-row items-center justify-end gap-2 h-14 p-3">
                     <Button
                         variant="outline"
                         disabled={isSubmitting}
@@ -271,7 +271,7 @@ function EditOfferingDialog({ offering, onClose }) {
                     </div>
                 </div>
 
-                <DialogFooter className="flex-row items-center justify-between sm:justify-between">
+                <DialogFooter className="flex-row items-center justify-between sm:justify-between h-14 p-3">
                     <Button
                         variant="ghost"
                         disabled={isSubmitting}

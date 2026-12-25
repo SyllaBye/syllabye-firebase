@@ -88,6 +88,7 @@ function ReplyRecipientsPicker({
                     type="button"
                     variant={isPickerOpen ? "ghost" : "outline"}
                     size="xs"
+                    className="w-20"
                     disabled={!isPickerOpen && !hasRemainingDevelopers}
                     onClick={() => setIsPickerOpen((prev) => !prev)}
                 >

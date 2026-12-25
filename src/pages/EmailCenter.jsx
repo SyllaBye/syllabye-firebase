@@ -76,12 +76,12 @@ function EmailCenter() {
 
     const [periodId, setPeriodId] = useState(COLLECTION_PERIODS[0].value);
     const [searchQuery, setSearchQuery] = useState("");
-    const [sliderDays, setSliderDays] = useState(0);                  // 0 = all, 1..30 = min days since reminded, 31 = never reminded.
+    const [sliderDays, setSliderDays] = useState(7);                  // 0 = all, 1..30 = min days since reminded, 31 = never reminded.
     const [selectedProfessorIds, setSelectedProfessorIds] = useState([]);       // Professors staged in the right (Selected) panel.
     const [highlightedAvailableIds, setHighlightedAvailableIds] = useState([]); // Checked rows in the left (Available) panel.
     const [highlightedSelectedIds, setHighlightedSelectedIds] = useState([]);   // Checked rows in the right (Selected) panel.
     const [selectedDeveloperIds, setSelectedDeveloperIds] = useState([]);       // Developer user IDs added to Reply Recipients.
-    const [customNote, setCustomNote] = useState("");                           // Optional plain-text note appended to reminder emails.
+    const [extraNote, setExtraNote] = useState("");                             // Optional plain-text note appended to reminder emails.
     const [isPreviewOpen, setIsPreviewOpen] = useState(false);                  // Controls email preview modal visibility.
     const [isConfirmOpen, setIsConfirmOpen] = useState(false);                  // Controls send dialog visibility.
 
@@ -199,7 +199,7 @@ function EmailCenter() {
     function handleSendSuccess() {
         setSelectedProfessorIds([]);
         setHighlightedSelectedIds([]);
-        setCustomNote("");
+        setExtraNote("");
     }
 
 
@@ -280,8 +280,8 @@ function EmailCenter() {
                     onRemoveDeveloper={(id) => (
                         setSelectedDeveloperIds((prev) => prev.filter((item) => item !== id))
                     )}
-                    customNote={customNote}
-                    onCustomNoteChange={setCustomNote}
+                    extraNote={extraNote}
+                    onExtraNoteChange={setExtraNote}
                     onOpenPreview={() => setIsPreviewOpen(true)}
                     onOpenConfirm={() => setIsConfirmOpen(true)}
                 />
@@ -290,7 +290,8 @@ function EmailCenter() {
             <EmailPreviewDialog
                 open={isPreviewOpen}
                 onOpenChange={setIsPreviewOpen}
-                customNote={customNote}
+                extraNote={extraNote}
+                selectedProfessor={selectedProfessors.length === 1 ? selectedProfessors[0] : null}
             />
 
             <SendConfirmDialog
@@ -299,7 +300,7 @@ function EmailCenter() {
                 activePeriod={activePeriod}
                 selectedProfessors={selectedProfessors}
                 selectedDeveloperIds={selectedDeveloperIds}
-                customNote={customNote}
+                extraNote={extraNote}
                 onSendSuccess={handleSendSuccess}
             />
         </div>

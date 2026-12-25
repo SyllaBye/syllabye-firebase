@@ -6,10 +6,11 @@ Welcome to Syllabye's email system! This module powers **syllabus reminder email
 
 ## What This Module Does
 
-There are two deployed Cloud Functions (exported from `index.js`):
+There are three deployed Cloud Functions (exported from `index.js`):
 
-1. **`sendSyllabusReminders`** (`onCall`, admin-only) — Sends syllabus reminder emails to an arbitrary batch of professors. **Every reminder creates its own standalone ticket** so reply threads stay self-contained. Professors get the full reminder email; the admin and assigned respondents get **one** combined summary email from `no-reply@syllabye.org`.
-2. **`receiveInboundEmail`** (`onRequest`, AWS SNS webhook) — Receives replies sent to `{ticketKey}@reply.syllabye.org`. It validates the ticket and sender, archives the raw `.eml` file, records metadata in Firestore, broadcasts approved replies to the other ticket participants, and sends system notices when a reply is rejected.
+1. **`sendSyllabusReminders`** (`onCall`, admin-only) — Sends syllabus reminder emails to a batch of professors from `"{adminName} via SyllaBye" <reminder@syllabye.org>` with `Reply-To: {ticketKey}@reply.syllabye.org`. **Every reminder creates its own standalone ticket** so reply threads stay self-contained. The admin and assigned developer respondents get **one** combined summary email from `no-reply@syllabye.org`.
+2. **`previewSyllabusReminder`** (`onCall`, admin-only) — Returns the live rendered `syllabusReminder` HTML/text/subject for the frontend preview dialog.
+3. **`receiveInboundEmail`** (`onRequest`, AWS SNS webhook, `1GiB` memory) — Receives replies sent to `{ticketKey}@reply.syllabye.org`. It validates the ticket and sender, archives the raw `.eml` file, records metadata in Firestore, broadcasts approved replies from `"{senderName} via SyllaBye" <reminder@syllabye.org>` to the other ticket participants, and sends system notices when a reply is rejected.
 
 All shared AWS, domain, support, and app URL constants live in **`config.js`**.
 
@@ -49,7 +50,7 @@ flowchart LR
     RCV -- "validate & record" --> FS
     RCV -- "broadcast / notices" --> SES
 
-    SR -- "create tickets & update lastRemindedAt" --> FS
+    SR -- "create tickets" --> FS
     SR -- "archive .eml" --> ST
     SR -- "send reminders & summary" --> SES
     SES -- "deliver email" --> PROF
@@ -63,12 +64,13 @@ flowchart LR
 | Field | Type | Notes |
 | --- | --- | --- |
 | `professorKey` | `string` | `users` document ID for the professor. |
-| `assignedRespondentKeys` | `string[]` | `users` document IDs for staff/admins on the thread. |
-| `createdBy` | `string` | `users` document ID of the admin who sent the reminder. |
+| `assignedRespondentKeys` | `string[]` | `users` document IDs for developer respondents (`activeDeveloper: true`). |
+| `collectionGroup` | `string` | Collection period group for the reminder (e.g. `"first-eight-and-sixteen"`). |
+| `createdBy` | `string` | `users` document ID of the admin who sent the reminder (`loadTicketParticipants` auto-includes them). |
 | `createdAt` | `Timestamp` | When the ticket/reminder was created. |
-| `expiresAt` | `Timestamp` | Ticket accepts replies while `now <= expiresAt`. |
+| `semesterKey` | `string` | Active `semesters` doc ID; ticket expires when `semesterKey !== currentSemesterKey` (Remote Config). |
 
-> **Note:** `replyAddress` is **not** stored—it is always derived directly as `{ticketKey}@reply.syllabye.org`.
+> **Note:** `replyAddress` and `lastRemindedAt` are **not** stored—`replyAddress` is derived as `{ticketKey}@reply.syllabye.org`, and last-reminded dates are queried from the most recent `email-tickets` doc matching `(professorKey, semesterKey, collectionGroup)` ordered by `createdAt desc`.
 
 ### Firestore: `email-tickets/{ticketKey}/messages/{messageKey}`
 | Field | Type | Notes |
@@ -81,9 +83,6 @@ flowchart LR
 | `successfulRecipients` | `string[]` | Addresses SES accepted. |
 | `failedRecipients` | `string[]` | Addresses that failed to send. |
 
-### Firestore: `users/{professorKey}`
-- `lastRemindedAt` (`Timestamp`, initially absent) — Updated by `sendSyllabusReminders` **only** when a professor's reminder delivers with `status: "SUCCESS"`. Used to show admins when a professor was last reminded and to auto-detect follow-up email headers.
-
 ### Firebase Storage
 - Path: `email-tickets/{ticketKey}/{messageKey}.eml`
 - `messageKey` is the **SHA-256 hex digest** of the raw `.eml` bytes.
@@ -94,17 +93,17 @@ flowchart LR
 
 If you're new to this module, read the files in this order:
 
-1. **`config.js` & `index.js`** — All constants and the two exported Cloud Functions.
+1. **`config.js` & `index.js`** — All constants and the three exported Cloud Functions.
 2. **`receiveInboundEmail.js`** — Step-by-step inbound webhook (SNS → S3 → parse → validate → archive → record → broadcast or notice → delete S3).
-3. **`sendSyllabusReminders.js`** — Admin-only batch reminder sender (validate payload & professors → create tickets → send professor reminders → update `lastRemindedAt` → send one summary email).
+3. **`sendSyllabusReminders.js` & `previewSyllabusReminder.js`** — Admin-only batch reminder sender (validate payload & professors → read `currentSemesterKey` → load pending offerings & developer respondents → create tickets → send professor reminders → send one summary email) and live preview callable.
 4. **`templates/`** — Pure functions returning `{ subject, text, html }`:
-   - `layout.js` & `escapeHtml.js` — Shared HTML email card, URL/line sanitization, and XSS escaping.
-   - `syllabusReminder.js` — Single reminder template (only subject & card subtitle change for follow-ups).
-   - `reminderBatchSummary.js` — Admin/respondent batch summary (supports mixed `INITIAL` + `FOLLOW-UP` rows).
-   - `unauthorizedSender.js`, `ticketExpired.js`, `ticketNotFound.js`, `processingError.js` — System notice templates.
+   - `layout.js` & `escapeHtml.js` — Shared HTML email card (for notices/summaries), URL/line sanitization, and XSS escaping.
+   - `syllabusReminder.js` — Single unified reminder template (minimal HTML + plain-text fallback).
+   - `reminderBatchSummary.js` — Admin/respondent batch summary.
+   - `unauthorizedSender.js`, `ticketExpired.js`, `ticketNotFound.js` — System notice templates.
 5. **`utils/`** — Focused helpers grouped by role:
    - **`inbound/`** — `verifySnsMessage`, `downloadRawEmailFromS3`, `deleteInboundEmailFromS3`, `parseInboundEmail`, `findTicketByReplyAddress` (exports `TicketNotFoundError`), `validateTicketEmailSender` (pure in-memory check), `isAutomatedEmail`.
-   - **`shared/`** — `hashEmailBuffer`, `loadTicketParticipants`, `reminderHelpers` (`formatDisplayName`, `normalizeOfferings`, `getTicketExpirationStatus`), `uploadRawEmailToStorage`, `createEmailMessageRecord`, `updateEmailMessageDelivery`.
+   - **`shared/`** — `hashEmailBuffer`, `loadTicketParticipants`, `reminderHelpers` (`formatDisplayName`, `getCurrentSemesterKey`, `getTicketExpirationStatus`), `uploadRawEmailToStorage`, `createEmailMessageRecord`, `updateEmailMessageDelivery`.
    - **`outbound/`** — `composeRawEmail` (uses `mail-mime-builder`), `sendRawEmailViaSes`, `deliverIndividually`, `broadcastTicketEmail`, `sendNoticeEmail`.
 
 ---
@@ -113,7 +112,7 @@ If you're new to this module, read the files in this order:
 
 - **One standalone ticket per reminder:** Avoids complex open-ticket lookups and respondent merging; each reminder keeps its own clean reply thread.
 - **SHA-256 of raw `.eml` as `messageKey`:** Protects against invalid characters (like `/`) in RFC `Message-ID` headers, acts as an integrity hash, and makes SNS retries idempotent so messages are never double-broadcast.
-- **DMARC-safe `From` rewriting:** Reflected emails cannot spoof a sender's `@lewisu.edu` address through SES without failing spam checks. They are sent as `"Sender Name via Syllabye" <{ticketKey}@reply.syllabye.org>` with `Reply-To` set to the same ticket address.
+- **DMARC-safe `From` rewriting:** Reflected replies and reminders cannot spoof a sender's `@lewisu.edu` address through SES without failing spam checks. Both are sent as `"Sender Name via SyllaBye" <reminder@syllabye.org>` with `Reply-To: {ticketKey}@reply.syllabye.org`.
 - **One SES call per recipient (`deliverIndividually`):** If one recipient's email is invalid or deleted, everyone else still receives the email—and we accurately record `successfulRecipients` vs. `failedRecipients`. Any failure sets the message's `status` to `"ERROR"`.
 - **Loop prevention:** System notices always send from `no-reply@syllabye.org` (never a ticket reply address) and are skipped for automated senders/headers (bounces, out-of-office, `Auto-Submitted`, `Precedence: bulk`) via `isAutomatedEmail`.
 - **HTTP `200` vs `500` on SNS:** Permanent outcomes (missing ticket, expired ticket, unauthorized sender, duplicate SNS retry) return `200 OK` after handling so SNS stops retrying them. Only unexpected transient infrastructure errors return `500`.
@@ -134,4 +133,4 @@ node --test functions/test/emailOperations.test.js functions/test/importLogic.te
 1. **Firebase secrets:** Confirm `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` are configured in Firebase Secrets (`functions/src/config/secrets.js`).
 2. **AWS IAM permissions (`us-east-2`):** Credentials need S3 read/delete access on `syllabye-inbound-email` and SES send permissions (`ses:SendEmail` / `ses:SendRawEmail`).
 3. **AWS SES verification:** Confirm `syllabye.org` and `reply.syllabye.org` are verified identities in SES (`us-east-2`), and check whether the account is still in **sandbox mode** (sandbox mode blocks sending to unverified recipient addresses).
-4. **End-to-end check:** Send a reminder via `sendSyllabusReminders` → verify ticket doc, `.eml` in Storage, and `users.lastRemindedAt` → reply as the professor (verify broadcast + sender exclusion + attachments) → reply from an unauthorized address (`DENIED` + notice) → reply to an expired ticket (notice + `200 OK`).
+4. **End-to-end check:** Send a reminder via `sendSyllabusReminders` → verify ticket doc (`collectionGroup`, `semesterKey`) and `.eml` in Storage → reply as the professor (verify broadcast + sender exclusion + attachments) → reply from an unauthorized address (`DENIED` + notice) → reply to an expired ticket (notice + `200 OK`).

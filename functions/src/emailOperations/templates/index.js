@@ -3,15 +3,13 @@ const { reminderBatchSummary } = require("./reminderBatchSummary.js")
 const { unauthorizedSender } = require("./unauthorizedSender.js")
 const { ticketExpired } = require("./ticketExpired.js")
 const { ticketNotFound } = require("./ticketNotFound.js")
-const { processingError } = require("./processingError.js")
 
 const TEMPLATE_MAP = {
     syllabusReminder,
     reminderBatchSummary,
     unauthorizedSender,
     ticketExpired,
-    ticketNotFound,
-    processingError
+    ticketNotFound
 }
 
 /**
@@ -38,6 +36,5 @@ module.exports = {
     reminderBatchSummary,
     unauthorizedSender,
     ticketExpired,
-    ticketNotFound,
-    processingError
+    ticketNotFound
 }

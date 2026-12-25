@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { collection, doc, onSnapshot, query, where } from "firebase/firestore";
+import { collection, doc, onSnapshot, orderBy, query, where } from "firebase/firestore";
 import { fetchAndActivate, getValue } from "firebase/remote-config";
 
 import { db, remoteConfig } from "../firebase";
@@ -23,6 +23,7 @@ const PENDING_STATUS_KEYS = ["NOT_UPLOADED", "DENIED"];
  *         email: string,
  *         notUploadedCount: number,
  *         rejectedCount: number,
+ *         offerings: string[],
  *         lastRemindedAt: *
  *     }>,
  *     isLoading: boolean,
@@ -30,7 +31,7 @@ const PENDING_STATUS_KEYS = ["NOT_UPLOADED", "DENIED"];
  * }} Live Email Center dataset and status.
  */
 export function useEmailCenterData() {
-    // Reuse live professor records so name/email fields and lastRemindedAt stay in sync after sends.
+    // Reuse live professor records so name/email fields stay in sync.
     const {
         users: activeProfessors,
         isLoading: usersLoading,
@@ -40,7 +41,9 @@ export function useEmailCenterData() {
     const [currentSemesterKey, setCurrentSemesterKey] = useState("");
     const [semesterName, setSemesterName] = useState("");
     const [periodGroupByTermKey, setPeriodGroupByTermKey] = useState({});
+    const [courseNamesByKey, setCourseNamesByKey] = useState({});
     const [pendingOfferings, setPendingOfferings] = useState([]);
+    const [lastRemindedByKey, setLastRemindedByKey] = useState({});
     const [configLoading, setConfigLoading] = useState(true);
     const [firestoreLoading, setFirestoreLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -80,12 +83,12 @@ export function useEmailCenterData() {
         };
     }, []);
 
-    // 2. Subscribe to the active semester, periods mapping, and pending offerings in parallel.
+    // 2. Subscribe to the active semester, periods mapping, courses, and pending offerings in parallel.
     useEffect(() => {
         if (!currentSemesterKey) return;
 
-        // Track initial snapshot arrival across all 3 listeners before clearing firestoreLoading.
-        let pendingSnapshots = 3;
+        // Track initial snapshot arrival across all 5 listeners before clearing firestoreLoading.
+        let pendingSnapshots = 5;
         const markReady = () => {
             pendingSnapshots = Math.max(0, pendingSnapshots - 1);
             if (pendingSnapshots === 0) {
@@ -102,7 +105,7 @@ export function useEmailCenterData() {
         setError(null);
 
         // Guard per listener so subsequent live updates do not decrement pendingSnapshots twice.
-        const initialized = { semester: false, periods: false, offerings: false };
+        const initialized = { semester: false, periods: false, courses: false, offerings: false, tickets: false };
         const settle = (key) => {
             if (!initialized[key]) {
                 initialized[key] = true;
@@ -136,6 +139,20 @@ export function useEmailCenterData() {
             handleListenerError
         );
 
+        const unsubCourses = onSnapshot(
+            collection(db, "courses"),
+            (snap) => {
+                const nameMap = {};
+                for (const courseDoc of snap.docs) {
+                    const course = courseDoc.data() || {};
+                    nameMap[`${course.subjectKey}|${course.courseCode}`] = course.name || "";
+                }
+                setCourseNamesByKey(nameMap);
+                settle("courses");
+            },
+            handleListenerError
+        );
+
         // Only fetch offerings needing action (NOT_UPLOADED or DENIED) for the current semester.
         const offeringsQuery = query(
             collection(db, "offerings"),
@@ -151,10 +168,35 @@ export function useEmailCenterData() {
             handleListenerError
         );
 
+        // Sort newest-first so the first ticket seen per (collectionGroup, professorKey) is the last reminded date.
+        const ticketsQuery = query(
+            collection(db, "email-tickets"),
+            where("semesterKey", "==", currentSemesterKey),
+            orderBy("createdAt", "desc")
+        );
+        const unsubTickets = onSnapshot(
+            ticketsQuery,
+            (snap) => {
+                const latestByKey = {};
+                for (const ticketDoc of snap.docs) {
+                    const ticket = ticketDoc.data();
+                    const bucketKey = `${ticket.collectionGroup}|${ticket.professorKey}`;
+                    if (!(bucketKey in latestByKey)) {
+                        latestByKey[bucketKey] = ticket.createdAt;
+                    }
+                }
+                setLastRemindedByKey(latestByKey);
+                settle("tickets");
+            },
+            handleListenerError
+        );
+
         return () => {
             unsubSemester();
             unsubPeriods();
+            unsubCourses();
             unsubOfferings();
+            unsubTickets();
         };
     }, [currentSemesterKey]);
 
@@ -177,10 +219,14 @@ export function useEmailCenterData() {
                     periodId,
                     notUploadedCount: 0,
                     rejectedCount: 0,
+                    offerings: [],
                 });
             }
 
             const counts = groupedCounts.get(bucketKey);
+            const codeLabel = `${offering.subjectKey} ${offering.courseCode}-${offering.sectionCodeKey}`;
+            const courseName = courseNamesByKey[`${offering.subjectKey}|${offering.courseCode}`];
+            counts.offerings.push(courseName ? `${codeLabel}: ${courseName}` : codeLabel);
             if (offering.statusKey === "NOT_UPLOADED") {
                 counts.notUploadedCount++;
             } else if (offering.statusKey === "DENIED") {
@@ -188,7 +234,7 @@ export function useEmailCenterData() {
             }
         }
 
-        return [...groupedCounts.values()].map(({ professorKey, periodId, notUploadedCount, rejectedCount }) => {
+        return [...groupedCounts.values()].map(({ professorKey, periodId, notUploadedCount, rejectedCount, offerings }) => {
             const fields = userById.get(professorKey);
             return {
                 id: professorKey,
@@ -198,10 +244,11 @@ export function useEmailCenterData() {
                 email: fields.email ?? "",
                 notUploadedCount,
                 rejectedCount,
-                lastRemindedAt: fields.lastRemindedAt ?? null,
+                offerings: [...offerings].sort((a, b) => a.localeCompare(b)),
+                lastRemindedAt: lastRemindedByKey[`${periodId}|${professorKey}`] ?? null,
             };
         });
-    }, [activeProfessors, pendingOfferings, periodGroupByTermKey]);
+    }, [activeProfessors, pendingOfferings, periodGroupByTermKey, courseNamesByKey, lastRemindedByKey]);
 
     return {
         currentSemesterKey,

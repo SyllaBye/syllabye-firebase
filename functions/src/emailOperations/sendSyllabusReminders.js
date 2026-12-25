@@ -1,6 +1,6 @@
 const { randomUUID } = require("crypto")
 const { onCall, HttpsError } = require("firebase-functions/v2/https")
-const { getFirestore, Timestamp, FieldValue } = require("firebase-admin/firestore")
+const { getFirestore, Timestamp } = require("firebase-admin/firestore")
 const { requireAdmin } = require("#utils/authorization.js")
 const {
     AWS_ACCESS_KEY_ID,
@@ -48,7 +48,7 @@ const errorResult = (professorName, professorEmail, ticketKey, error) => ({
  *     professorKeys: string[],
  *     collectionGroup: string,
  *     assignedRespondentKeys: string[],
- *     customNote: string|undefined
+ *     extraNote: string|undefined
  * }} Normalized payload values.
  */
 function validateReminderPayload(data) {
@@ -113,18 +113,18 @@ function validateReminderPayload(data) {
     }
 
     if (
-        data.customNote !== undefined &&
-        data.customNote !== null &&
-        typeof data.customNote !== "string"
+        data.extraNote !== undefined &&
+        data.extraNote !== null &&
+        typeof data.extraNote !== "string"
     ) {
-        throw new HttpsError("invalid-argument", "customNote must be a string when provided.")
+        throw new HttpsError("invalid-argument", "extraNote must be a string when provided.")
     }
 
     return {
         professorKeys,
         collectionGroup,
         assignedRespondentKeys,
-        customNote: typeof data.customNote === "string" ? data.customNote : undefined
+        extraNote: typeof data.extraNote === "string" ? data.extraNote : undefined
     }
 }
 
@@ -242,8 +242,7 @@ async function loadPendingOfferingsByProfessor(currentSemesterKey, collectionGro
  * Sends syllabus reminders to a batch of professors, creating a standalone
  * email-tickets document per reminder using semesterKey-based ticket lifetime.
  *
- * Updates users/{professorKey}.lastRemindedAt only when delivery succeeds,
- * blocks developer accounts from emailing non-developers, and dispatches one
+ * Blocks developer accounts from emailing non-developers and dispatches one
  * batch summary email from no-reply@syllabye.org.
  *
  * @param {Object} request - Firebase callable request object.
@@ -276,7 +275,7 @@ exports.sendSyllabusReminders = onCall({
         professorKeys,
         collectionGroup,
         assignedRespondentKeys,
-        customNote
+        extraNote
     } = validateReminderPayload(request.data)
 
     // 3. Read active semester key from Firebase Remote Config.
@@ -362,6 +361,7 @@ exports.sendSyllabusReminders = onCall({
 
             await ticketRef.set({
                 assignedRespondentKeys: validRespondentKeys,
+                collectionGroup,
                 createdAt: Timestamp.now(),
                 createdBy: adminDoc.id,
                 professorKey,
@@ -374,7 +374,7 @@ exports.sendSyllabusReminders = onCall({
                 senderName: adminName,
                 offerings,
                 appUrl: APP_URL,
-                customNote
+                extraNote
             })
 
             const safeAdminName = adminName.replace(/[\x00-\x1F\x7F<>"]/g, " ").replace(/\s+/g, " ").trim()
@@ -410,12 +410,6 @@ exports.sendSyllabusReminders = onCall({
                 rawEmailBuffer,
                 ...awsConfig
             })
-
-            if (delivery.status === "SUCCESS") {
-                await professorRef.update({
-                    lastRemindedAt: FieldValue.serverTimestamp()
-                })
-            }
 
             results.push({
                 professorName: professorName || professorEmail,

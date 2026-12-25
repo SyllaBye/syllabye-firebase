@@ -62,10 +62,7 @@ function normalizeResult(result) {
     const error = result?.error === null || result?.error === undefined
         ? ""
         : String(result.error).trim()
-    const isSuccessStatus =
-        upperStatus === "SUCCESS" ||
-        upperStatus === "SUCCEEDED" ||
-        upperStatus === "SENT"
+    const isSuccessStatus = upperStatus === "SUCCESS"
     const succeeded = isSuccessStatus && !error
 
     return {
@@ -115,12 +112,12 @@ function reminderBatchSummary({
 
     // 2. Build subject line clearly reflecting batch outcome.
     const subject = failedCount > 0
-        ? `Syllabye Reminder Batch Summary: ${succeededCount} Succeeded, ${failedCount} Failed`
-        : `Syllabye Reminder Batch Summary: ${succeededCount}/${totalCount} Succeeded`
+        ? `SyllaBye Reminder Batch Summary: ${succeededCount} Succeeded, ${failedCount} Failed`
+        : `SyllaBye Reminder Batch Summary: ${succeededCount}/${totalCount} Succeeded`
 
     // 3. Build plain-text body listing sender, respondents, and every result.
     const textLines = [
-        "Syllabye Reminder Batch Summary",
+        "SyllaBye Reminder Batch Summary",
         "",
         `Sender: ${formatPersonText(normalizedSender)}`,
         "Assigned respondents:"

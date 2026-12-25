@@ -24,12 +24,12 @@ function ticketNotFound({ supportEmail, replyAddress } = {}) {
         "",
         `We could not deliver ${targetPhrase} because we could not find a matching syllabus ticket for that address.`,
         "",
-        "Please double-check the recipient address or reply directly to your most recent Syllabye reminder email.",
+        "Please double-check the recipient address or reply directly to your most recent SyllaBye reminder email.",
         "",
         `If you continue to have trouble, please contact us at ${cleanSupport}.`,
         "",
         "Thank you,",
-        "Syllabye"
+        "SyllaBye"
     ].join("\n")
 
     // 3. Build escaped HTML fragments and full HTML body.
@@ -38,9 +38,9 @@ function ticketNotFound({ supportEmail, replyAddress } = {}) {
         : "your email"
     const bodyHtml = `<p style="margin:0 0 12px 0;">Hello,</p>
                             <p style="margin:0 0 12px 0;">We could not deliver ${targetPhraseHtml} because we could not find a matching syllabus ticket for that address.</p>
-                            <p style="margin:0 0 12px 0;">Please double-check the recipient address or reply directly to your most recent Syllabye reminder email.</p>
+                            <p style="margin:0 0 12px 0;">Please double-check the recipient address or reply directly to your most recent SyllaBye reminder email.</p>
                             <p style="margin:0 0 12px 0;">If you continue to have trouble, please contact us at ${mailtoLink(cleanSupport)}.</p>
-                            <p style="margin:20px 0 0 0;">Thank you,<br>Syllabye</p>`
+                            <p style="margin:20px 0 0 0;">Thank you,<br>SyllaBye</p>`
 
     return { subject, text, html: wrapEmailLayout({ title: subject, bodyHtml }) }
 }

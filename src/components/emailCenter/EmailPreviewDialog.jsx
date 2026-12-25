@@ -4,13 +4,11 @@ import { AlertCircle } from "lucide-react";
 import { previewSyllabusReminder } from "@/firebase/functions";
 
 import { Alert, AlertDescription, AlertTitle } from "@/shadcn/ui/alert";
-import { Button } from "@/shadcn/ui/button";
 import { Card, CardContent } from "@/shadcn/ui/card";
 import {
     Dialog,
     DialogContent,
     DialogDescription,
-    DialogFooter,
     DialogHeader,
     DialogTitle,
 } from "@/shadcn/ui/dialog";
@@ -29,22 +27,31 @@ const SAMPLE_PROFESSOR = {
 
 
 /**
- * Preview modal displaying the syllabusReminder email produced by the backend
- * using a sample recipient and optional custom note.
+ * Preview modal displaying the syllabusReminder email produced by the backend.
+ * Uses the selected professor directly when only one is queued, otherwise falls
+ * back to the sample recipient.
  *
  * @param {object} props
  * @param {boolean} props.open - Whether the preview dialog is open.
  * @param {(open: boolean) => void} props.onOpenChange - Dialog open state handler.
- * @param {string} props.customNote - Current optional plain-text sender note.
+ * @param {string} props.extraNote - Current optional plain-text sender note.
+ * @param {object|null} [props.selectedProfessor=null] - Sole queued professor when exactly one is selected.
  */
 export default function EmailPreviewDialog({
     open,
     onOpenChange,
-    customNote,
+    extraNote,
+    selectedProfessor = null,
 }) {
     const [preview, setPreview] = useState(null);
     const [isLoading, setIsLoading] = useState(false);
     const [errorMessage, setErrorMessage] = useState(null);
+
+    const activeRecipient = selectedProfessor ?? SAMPLE_PROFESSOR;
+    const recipientName = `${activeRecipient.nameFirst} ${activeRecipient.nameLast}`.trim();
+    const serializedOfferings = JSON.stringify(
+        Array.isArray(activeRecipient.offerings) ? activeRecipient.offerings : []
+    );
 
     useEffect(() => {
         if (!open) return;
@@ -57,9 +64,9 @@ export default function EmailPreviewDialog({
 
             try {
                 const response = await previewSyllabusReminder({
-                    professorName: `${SAMPLE_PROFESSOR.nameFirst} ${SAMPLE_PROFESSOR.nameLast}`,
-                    offerings: SAMPLE_PROFESSOR.offerings,
-                    customNote: customNote.trim(),
+                    professorName: recipientName,
+                    offerings: JSON.parse(serializedOfferings),
+                    extraNote: extraNote.trim(),
                 });
 
                 if (!cancelled) {
@@ -85,7 +92,7 @@ export default function EmailPreviewDialog({
         return () => {
             cancelled = true;
         };
-    }, [open, customNote]);
+    }, [open, recipientName, serializedOfferings, extraNote]);
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -93,14 +100,16 @@ export default function EmailPreviewDialog({
                 <DialogHeader>
                     <DialogTitle>Email Preview</DialogTitle>
                     <DialogDescription>
-                        Live preview of the email using your current custom note.
+                        Live preview of the email using your current extra note.
                     </DialogDescription>
                 </DialogHeader>
 
                 <div className="space-y-3">
-                    <p className="text-xs text-muted-foreground">
-                        Sample recipient: {SAMPLE_PROFESSOR.nameFirst} {SAMPLE_PROFESSOR.nameLast}
-                    </p>
+                    {!selectedProfessor && (
+                        <p className="text-xs text-muted-foreground">
+                            Sample recipient: {SAMPLE_PROFESSOR.nameFirst} {SAMPLE_PROFESSOR.nameLast}
+                        </p>
+                    )}
 
                     {/* Keep subject bar mounted in all states so the dialog height never jumps. */}
                     <Card size="sm" className="bg-muted/40 py-2 shadow-none">
@@ -127,8 +136,8 @@ export default function EmailPreviewDialog({
                             <CardContent className="w-full max-w-md">
                                 <Alert variant="destructive" className="border-destructive/40 bg-destructive/10">
                                     <AlertCircle />
-                                    <AlertTitle>Preview unavailable</AlertTitle>
-                                    <AlertDescription className="text-xs">{errorMessage}</AlertDescription>
+                                    <AlertTitle className="text-destructive">Preview unavailable</AlertTitle>
+                                    <AlertDescription className="text-sm text-muted-foreground">{errorMessage}</AlertDescription>
                                 </Alert>
                             </CardContent>
                         </Card>
@@ -143,12 +152,6 @@ export default function EmailPreviewDialog({
                         />
                     )}
                 </div>
-
-                <DialogFooter>
-                    <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-                        Close
-                    </Button>
-                </DialogFooter>
             </DialogContent>
         </Dialog>
     );

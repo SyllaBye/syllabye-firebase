@@ -27,7 +27,7 @@ function ticketExpired({ supportEmail, replyAddress } = {}) {
         `If you still need to submit a syllabus or have questions, please contact us at ${cleanSupport}.`,
         "",
         "Thank you,",
-        "Syllabye"
+        "SyllaBye"
     ].join("\n")
 
     // 3. Build escaped HTML fragments and full HTML body.
@@ -37,7 +37,7 @@ function ticketExpired({ supportEmail, replyAddress } = {}) {
     const bodyHtml = `<p style="margin:0 0 12px 0;">Hello,</p>
                             <p style="margin:0 0 12px 0;">We could not deliver ${targetPhraseHtml} because this syllabus ticket has expired and is no longer accepting email replies.</p>
                             <p style="margin:0 0 12px 0;">If you still need to submit a syllabus or have questions, please contact us at ${mailtoLink(cleanSupport)}.</p>
-                            <p style="margin:20px 0 0 0;">Thank you,<br>Syllabye</p>`
+                            <p style="margin:20px 0 0 0;">Thank you,<br>SyllaBye</p>`
 
     return { subject, text, html: wrapEmailLayout({ title: subject, bodyHtml }) }
 }
