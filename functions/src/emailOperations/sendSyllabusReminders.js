@@ -373,7 +373,6 @@ exports.sendSyllabusReminders = onCall({
                 professorName,
                 senderName: adminName,
                 offerings: item.offerings,
-                deadline,
                 appUrl: APP_URL,
                 customNote: resolvedCustomNote
             })

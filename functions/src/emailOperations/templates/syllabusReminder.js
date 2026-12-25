@@ -73,7 +73,6 @@ function renderAlignedOfferingsHtml(parsedOfferings) {
  * @param {string} [data.professorName] - Display name of the professor.
  * @param {string} [data.senderName] - Display name of the admin sending the reminder.
  * @param {string[]} [data.offerings] - Course offerings still needing syllabi.
- * @param {string} [data.deadline] - Formatted submission deadline string.
  * @param {string} [data.appUrl] - Base URL for the SyllaBye web application.
  * @param {string} [data.customNote] - Optional unlabeled plain-text note paragraph.
  * @returns {{ subject: string, text: string, html: string }} Rendered email content.
@@ -82,14 +81,12 @@ function syllabusReminder({
     professorName,
     senderName,
     offerings,
-    deadline,
     appUrl,
     customNote
 } = {}) {
     // 1. Normalize all dynamic fields.
     const cleanProfessor = cleanLine(professorName)
     const cleanSender = cleanLine(senderName)
-    const cleanDeadline = cleanLine(deadline)
     const cleanAppUrl = cleanLine(appUrl) || "https://syllabye.org"
     const normalizedOfferings = Array.isArray(offerings)
         ? offerings.map(cleanLine).filter(item => item.length > 0)
@@ -108,10 +105,6 @@ function syllabusReminder({
         "",
         "Please submit your syllabi for the course offerings listed below in SyllaBye."
     ]
-
-    if (cleanDeadline) {
-        textLines.push("", `Submission deadline: ${cleanDeadline}`)
-    }
 
     textLines.push("", "Course offerings still needed:")
     if (parsedOfferings.length > 0) {
@@ -140,9 +133,6 @@ function syllabusReminder({
     }
 
     // 3. Build minimal HTML email body (no banner card; clean system sans-serif).
-    const deadlineHtml = cleanDeadline
-        ? `<p style="margin:0 0 16px 0;"><strong>Submission deadline:</strong> ${escapeHtml(cleanDeadline)}</p>`
-        : ""
     const noteHtml = noteText
         ? `<div style="margin:0 0 16px 0;">\n${textToHtmlParagraphs(noteText)}\n</div>`
         : ""
@@ -162,7 +152,6 @@ function syllabusReminder({
 <body style="margin:0;padding:16px;background-color:#ffffff;font-family:${EMAIL_FONT_STACK};font-size:14px;line-height:1.5;color:#1e293b;">
 <p style="margin:0 0 14px 0;">${escapeHtml(greeting)}</p>
 <p style="margin:0 0 16px 0;">Please submit your syllabi for the course offerings listed below in SyllaBye.</p>
-${deadlineHtml}
 <p style="margin:0 0 4px 0;"><strong>Course offerings still needed:</strong></p>
 ${renderAlignedOfferingsHtml(parsedOfferings)}
 ${noteHtml}

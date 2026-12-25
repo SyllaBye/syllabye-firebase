@@ -1,22 +1,15 @@
-import { Eye, Info, Send } from "lucide-react";
+import { Eye, Send } from "lucide-react";
 
 import { Button } from "@/shadcn/ui/button";
 import {
     Card,
     CardContent,
-    CardDescription,
     CardFooter,
     CardHeader,
     CardTitle,
 } from "@/shadcn/ui/card";
 import { Label } from "@/shadcn/ui/label";
 import { Textarea } from "@/shadcn/ui/textarea";
-import {
-    Tooltip,
-    TooltipContent,
-    TooltipProvider,
-    TooltipTrigger,
-} from "@/shadcn/ui/tooltip";
 
 import ReplyRecipientsPicker from "@/components/emailCenter/ReplyRecipientsPicker";
 
@@ -29,7 +22,6 @@ const MAX_CUSTOM_NOTE_LENGTH = 1000;
  * Sticky right-hand sidebar for configuring and sending a batch of syllabus reminders.
  *
  * @param {object} props
- * @param {string} props.expirationLabel - Expiration date label for the active collection period.
  * @param {Array<object>} props.selectedProfessors - Professors currently queued in the Selected panel.
  * @param {string[]} props.selectedDeveloperIds - Developer UIDs added as reply recipients.
  * @param {(id: string) => void} props.onAddDeveloper - Adds a developer UID to reply recipients.
@@ -40,7 +32,6 @@ const MAX_CUSTOM_NOTE_LENGTH = 1000;
  * @param {() => void} props.onOpenConfirm - Opens the send confirmation dialog.
  */
 export default function BatchSettingsSidebar({
-    expirationLabel,
     selectedProfessors,
     selectedDeveloperIds,
     onAddDeveloper,
@@ -62,33 +53,10 @@ export default function BatchSettingsSidebar({
 
     return (
         <Card className="overflow-hidden py-0 rounded-none shadow-none md:rounded-xl lg:sticky lg:top-18">
-            <CardHeader className="py-3 gap-y-1 bg-muted/100 rounded-none md:rounded-t-xl">
+            <CardHeader className="py-3 bg-muted/100 rounded-none md:rounded-t-xl">
                 <CardTitle className="text-base">
                     Batch Reminder Settings
                 </CardTitle>
-                <CardDescription className="flex items-center gap-1">
-                    <span>Expires {expirationLabel}</span>
-                    <TooltipProvider>
-                        <Tooltip>
-                            <TooltipTrigger
-                                render={
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="icon-xs"
-                                        className="size-4"
-                                        aria-label="About expiration date"
-                                    />
-                                }
-                            >
-                                <Info className="h-3.5 w-3.5 text-muted-foreground" />
-                            </TooltipTrigger>
-                            <TooltipContent>
-                                This is the latest date at which submissions for the given syllabus collection period will be supported.
-                            </TooltipContent>
-                        </Tooltip>
-                    </TooltipProvider>
-                </CardDescription>
             </CardHeader>
 
             <CardContent className="space-y-3 py-4">

@@ -1,12 +1,15 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { fetchAndActivate, getValue } from "firebase/remote-config";
 import { ChevronDown, ChevronUp, Filter } from "lucide-react";
 
+import { remoteConfig } from "@/firebase/firebase";
 import { Button } from "@/shadcn/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/shadcn/ui/collapsible";
 import { Input } from "@/shadcn/ui/input";
 import { Label } from "@/shadcn/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shadcn/ui/select";
 import { Slider } from "@/shadcn/ui/slider";
+import { Spinner } from "@/shadcn/ui/spinner";
 import { cn } from "cn";
 
 
@@ -55,11 +58,44 @@ function EmailCenterFilters({
     defaultOpen = true,
 }) {
     const [isOpen, setIsOpen] = useState(defaultOpen); // Owns filter bar expand/collapse state.
+    const [isLoadingPeriod, setIsLoadingPeriod] = useState(true);
+
+    // Load default collection group from Remote Config while locking the period dropdown.
+    useEffect(() => {
+        let cancelled = false;
+
+        async function loadDefaultCollectionGroup() {
+            try {
+                await fetchAndActivate(remoteConfig);
+                if (cancelled) return;
+
+                const configuredGroup = getValue(remoteConfig, "currentCollectionGroup").asString().trim();
+                const isKnownPeriod = periods.some((period) => period.value === configuredGroup);
+                if (isKnownPeriod) {
+                    onPeriodChange(configuredGroup);
+                }
+            } catch (error) {
+                console.warn("Unable to load currentCollectionGroup from Remote Config:", error);
+            } finally {
+                if (!cancelled) {
+                    setIsLoadingPeriod(false);
+                }
+            }
+        }
+
+        loadDefaultCollectionGroup();
+
+        return () => {
+            cancelled = true;
+        };
+    }, []);
 
     // Turn the slider red when recent reminders (<= 2 days) are included.
     const isRecentWarning = sliderDays <= RECENT_REMINDER_WARNING_DAYS;
 
-    const activePeriodLabel = periods.find((period) => period.value === periodId)?.label ?? null;
+    const activePeriodLabel = isLoadingPeriod
+        ? "Loading period..."
+        : (periods.find((period) => period.value === periodId)?.label ?? null);
     const filterSummary = [
         activePeriodLabel,
         searchQuery.trim() ? `"${searchQuery.trim()}"` : null,
@@ -89,10 +125,18 @@ function EmailCenterFilters({
                         <Select
                             value={periodId}
                             onValueChange={onPeriodChange}
+                            disabled={isLoadingPeriod}
                             items={periods}
                         >
                             <SelectTrigger id="email-center-period" className="h-8 w-full bg-background">
-                                <SelectValue placeholder="Select a period" />
+                                {isLoadingPeriod ? (
+                                    <div className="flex items-center gap-2">
+                                        <Spinner />
+                                        <span>Loading Period...</span>
+                                    </div>
+                                ) : (
+                                    <SelectValue placeholder="Select a period" />
+                                )}
                             </SelectTrigger>
 
                             <SelectContent>

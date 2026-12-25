@@ -241,7 +241,6 @@ function EmailCenter() {
                 </Card>
 
                 <BatchSettingsSidebar
-                    expirationLabel={activePeriod.expirationLabel}
                     selectedProfessors={selectedProfessors}
                     selectedDeveloperIds={selectedDeveloperIds}
                     onAddDeveloper={(id) => (
@@ -260,7 +259,6 @@ function EmailCenter() {
             <EmailPreviewDialog
                 open={isPreviewOpen}
                 onOpenChange={setIsPreviewOpen}
-                expirationLabel={activePeriod.expirationLabel}
                 customNote={customNote}
             />
 

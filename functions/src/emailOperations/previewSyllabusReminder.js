@@ -13,7 +13,6 @@ const { formatDisplayName } = require("./utils/shared/reminderHelpers.js")
  * @returns {{
  *     professorName: string,
  *     offerings: string[],
- *     deadline: string,
  *     customNote: string
  * }} Normalized preview template inputs.
  */
@@ -32,10 +31,6 @@ function validatePreviewPayload(data) {
         throw new HttpsError("invalid-argument", "offerings must be an array of strings.")
     }
 
-    if (payload.deadline !== undefined && typeof payload.deadline !== "string") {
-        throw new HttpsError("invalid-argument", "deadline must be a string.")
-    }
-
     if (payload.customNote !== undefined && typeof payload.customNote !== "string") {
         throw new HttpsError("invalid-argument", "customNote must be a string.")
     }
@@ -45,7 +40,6 @@ function validatePreviewPayload(data) {
         offerings: Array.isArray(payload.offerings)
             ? payload.offerings.map(item => String(item ?? ""))
             : [],
-        deadline: payload.deadline ?? "",
         customNote: payload.customNote ?? ""
     }
 }
@@ -68,7 +62,6 @@ exports.previewSyllabusReminder = onCall(async (request) => {
     const {
         professorName,
         offerings,
-        deadline,
         customNote
     } = validatePreviewPayload(request.data)
 
@@ -77,7 +70,6 @@ exports.previewSyllabusReminder = onCall(async (request) => {
         professorName,
         senderName,
         offerings,
-        deadline,
         appUrl: APP_URL,
         customNote
     })

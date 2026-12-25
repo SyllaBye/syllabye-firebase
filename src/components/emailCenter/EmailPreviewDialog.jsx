@@ -30,18 +30,16 @@ const SAMPLE_PROFESSOR = {
 
 /**
  * Preview modal displaying the syllabusReminder email produced by the backend
- * using a sample recipient, the active period deadline, and optional custom note.
+ * using a sample recipient and optional custom note.
  *
  * @param {object} props
  * @param {boolean} props.open - Whether the preview dialog is open.
  * @param {(open: boolean) => void} props.onOpenChange - Dialog open state handler.
- * @param {string} props.expirationLabel - Active collection period deadline label.
  * @param {string} props.customNote - Current optional plain-text sender note.
  */
 export default function EmailPreviewDialog({
     open,
     onOpenChange,
-    expirationLabel,
     customNote,
 }) {
     const [preview, setPreview] = useState(null);
@@ -61,7 +59,6 @@ export default function EmailPreviewDialog({
                 const response = await previewSyllabusReminder({
                     professorName: `${SAMPLE_PROFESSOR.nameFirst} ${SAMPLE_PROFESSOR.nameLast}`,
                     offerings: SAMPLE_PROFESSOR.offerings,
-                    deadline: expirationLabel,
                     customNote: customNote.trim(),
                 });
 
@@ -88,7 +85,7 @@ export default function EmailPreviewDialog({
         return () => {
             cancelled = true;
         };
-    }, [open, expirationLabel, customNote]);
+    }, [open, customNote]);
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -96,7 +93,7 @@ export default function EmailPreviewDialog({
                 <DialogHeader>
                     <DialogTitle>Email Preview</DialogTitle>
                     <DialogDescription>
-                        Live preview of the email using your current deadline and custom note.
+                        Live preview of the email using your current custom note.
                     </DialogDescription>
                 </DialogHeader>
 

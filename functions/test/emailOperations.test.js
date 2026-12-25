@@ -201,7 +201,6 @@ test("syllabusReminder renders unified minimal HTML and plain-text fallback with
             "CS 101-01: Intro to CS",
             "CPSC 24500-001: Object-Oriented Programming"
         ],
-        deadline: "May 1, 2027",
         appUrl: "https://syllabye.org",
         customNote: "Please include the grading scale.\n<script>alert('xss')</script>"
     }
@@ -211,7 +210,7 @@ test("syllabusReminder renders unified minimal HTML and plain-text fallback with
     assert.strictEqual(rendered.subject, "Action Required: Submit Your Syllabi")
     assert.ok(rendered.text.includes("Hello Jane <Doe>,"))
     assert.ok(rendered.text.includes("SyllaBye"))
-    assert.ok(rendered.text.includes("Submission deadline: May 1, 2027"))
+    assert.ok(!rendered.text.includes("Submission deadline:"))
     assert.ok(rendered.text.includes("• CS 101-01:     Intro to CS"))
     assert.ok(rendered.text.includes("• CPSC 24500-001: Object-Oriented Programming"))
     assert.ok(rendered.text.includes("Please include the grading scale."))
@@ -220,7 +219,7 @@ test("syllabusReminder renders unified minimal HTML and plain-text fallback with
     assert.ok(rendered.text.includes("Lewis University students"))
     assert.ok(rendered.text.includes("Alex Admin\nand the SyllaBye team"))
 
-    assert.ok(rendered.html.includes("<strong>Submission deadline:</strong> May 1, 2027"))
+    assert.ok(!rendered.html.includes("Submission deadline:"))
     assert.ok(rendered.html.includes("<strong>Course offerings still needed:</strong>"))
     assert.ok(rendered.html.includes("<td>•</td>") || rendered.html.includes(">•</td>"))
     assert.ok(rendered.html.includes("href=\"https://syllabye.org\""))

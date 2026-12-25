@@ -223,10 +223,6 @@ export default function SendConfirmDialog({
                                     <span className="font-medium text-foreground">{activePeriod.label}</span>
                                 </div>
                                 <div className="flex justify-between gap-2">
-                                    <span className="text-muted-foreground">Expires</span>
-                                    <span className="font-medium text-foreground">{activePeriod.expirationLabel}</span>
-                                </div>
-                                <div className="flex justify-between gap-2">
                                     <span className="text-muted-foreground">Recipients</span>
                                     <span className="font-medium text-foreground">
                                         {selectedProfessors.length} total ({firstTimeCount} first-time, {followUpCount} follow-up)
