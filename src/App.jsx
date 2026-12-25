@@ -1,4 +1,5 @@
 import './css/App.css';
+import { Toaster } from "@/shadcn/ui/sonner";
 import Login from './pages/Login';
 import DeveloperInformation from './pages/DeveloperInformation';
 import CompletePasswordReset from './pages/CompletePasswordReset';
@@ -20,6 +21,8 @@ import EmailCenter from './pages/EmailCenter';
 function App() {
     return (
         <>
+            <Toaster />      
+      
             <AuthProvider>
                 <ThemeProvider>
                     <BrowserRouter>
