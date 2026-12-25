@@ -1061,6 +1061,12 @@ test("sendSyllabusReminders creates semesterKey tickets, filters respondents to 
     )
     assert.strictEqual(storedTicket.semesterKey, "2027_1")
     assert.deepStrictEqual(storedTicket.assignedRespondentKeys, ["dev1"])
+    assert.strictEqual(broadcasts[0].fromAddress, "ticket-1@reply.syllabye.org")
+    const rawFrom = broadcasts[0].rawEmailBuffer.toString("utf8")
+    assert.ok(
+        rawFrom.includes("Alex Admin via SyllaBye") ||
+        rawFrom.includes(Buffer.from("Alex Admin via SyllaBye", "utf8").toString("base64"))
+    )
 
     assert.deepStrictEqual(userUpdates, [
         { collection: "users", id: "profNew", patch: { lastRemindedAt: "SERVER_TS" } },

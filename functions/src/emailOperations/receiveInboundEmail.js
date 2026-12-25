@@ -53,6 +53,7 @@ const awsConfig = {
  * @returns {Promise<void>}
  */
 exports.receiveInboundEmail = onRequest({
+    memory: "1GiB",
     secrets: [AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY]
 }, async (request, response) => {
     try {

@@ -376,10 +376,12 @@ exports.sendSyllabusReminders = onCall({
                 customNote
             })
 
+            const safeAdminName = adminName.replace(/[\x00-\x1F\x7F<>"]/g, " ").replace(/\s+/g, " ").trim()
+            const fromName = safeAdminName ? `${safeAdminName} via SyllaBye` : "SyllaBye"
             const messageId = `<${randomUUID()}${REPLY_DOMAIN}>`
             const rawEmailBuffer = composeRawEmail({
-                from: SYSTEM_FROM_ADDRESS,
-                fromName: "Syllabye",
+                from: replyAddress,
+                fromName,
                 to: professorEmail,
                 replyTo: replyAddress,
                 subject,
@@ -403,7 +405,7 @@ exports.sendSyllabusReminders = onCall({
                 ticketKey,
                 messageKey,
                 recipientEmails: [professorEmail],
-                fromAddress: SYSTEM_FROM_ADDRESS,
+                fromAddress: replyAddress,
                 rawEmailBuffer,
                 ...awsConfig
             })
