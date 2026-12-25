@@ -3,6 +3,7 @@ import { AlertCircle, AlertTriangle, CheckCircle2, Send } from "lucide-react";
 import { toast } from "sonner";
 
 import { useAuth } from "@/context/AuthContext";
+import { sendSyllabusReminders } from "@/firebase/functions";
 import { useUsers } from "@/firebase/hooks";
 
 import { Alert, AlertDescription, AlertTitle } from "@/shadcn/ui/alert";
@@ -114,28 +115,63 @@ export default function SendConfirmDialog({
     async function handleConfirmSend() {
         if (selectedProfessors.length === 0) return;
 
-        const batchCount = selectedProfessors.length;
         const periodLabel = activePeriod.label;
+        const professorKeys = selectedProfessors.map((prof) => prof.id);
 
         setSendStatus("sending");
         setSendError(null);
 
         try {
-            // Sample mode: simulate async send until Stage 6 wires sendSyllabusReminders.
-            await new Promise((resolve) => setTimeout(resolve, 400));
+            const response = await sendSyllabusReminders({
+                professorKeys,
+                collectionGroup: activePeriod.value,
+                assignedRespondentKeys: selectedDeveloperIds,
+                customNote: trimmedNote || undefined,
+            });
 
-            setSentSummary({ count: batchCount, periodLabel });
+            const results = Array.isArray(response?.data?.results) ? response.data.results : [];
+            const succeededCount = results.filter((entry) => entry.status === "SUCCESS").length;
+            const failedResults = results.filter((entry) => entry.status !== "SUCCESS");
+            const failedCount = failedResults.length;
+
+            setSentSummary({
+                succeededCount,
+                failedCount,
+                failedResults,
+                periodLabel,
+            });
             setSendStatus("success");
-            onSendSuccess();
 
-            toast.success(
-                `Simulated send complete: ${batchCount} ${batchCount === 1 ? "reminder" : "reminders"} queued for ${periodLabel}.`,
-                {
-                    description: "No emails were actually sent.",
-                    duration: SUCCESS_TOAST_DURATION_MS,
-                    closeButton: true,
-                }
-            );
+            if (succeededCount > 0) {
+                onSendSuccess();
+            }
+
+            const toastOptions = {
+                duration: SUCCESS_TOAST_DURATION_MS,
+                closeButton: true,
+            };
+            if (failedCount === 0) {
+                toast.success(
+                    `Sent ${succeededCount} ${succeededCount === 1 ? "reminder" : "reminders"} for ${periodLabel}.`,
+                    toastOptions
+                );
+            } else if (succeededCount > 0) {
+                toast.warning(
+                    `Sent ${succeededCount} reminder(s); ${failedCount} failed.`,
+                    {
+                        ...toastOptions,
+                        description: "Check your summary email or dialog details for errors.",
+                    }
+                );
+            } else {
+                toast.error(
+                    `All ${failedCount} reminder(s) failed to send.`,
+                    {
+                        ...toastOptions,
+                        description: failedResults[0]?.error || "Check dialog details for errors.",
+                    }
+                );
+            }
         } catch (error) {
             setSendError(error?.message || "An unknown error occurred while sending reminders.");
             setSendStatus("error");
@@ -204,13 +240,30 @@ export default function SendConfirmDialog({
                 </DialogHeader>
 
                 {sendStatus === "success" && sentSummary ? (
-                    <Alert className="border-green-200 bg-green-50 text-green-900 dark:border-green-900/60 dark:bg-green-950/40 dark:text-green-200">
-                        <CheckCircle2 />
+                    <Alert
+                        className={
+                            sentSummary.failedCount === 0
+                                ? "border-green-200 bg-green-50 text-green-900 dark:border-green-900/60 dark:bg-green-950/40 dark:text-green-200"
+                                : "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
+                        }
+                    >
+                        {sentSummary.failedCount === 0 ? <CheckCircle2 /> : <AlertTriangle />}
                         <AlertTitle>
-                            {sentSummary.count} {sentSummary.count === 1 ? "reminder" : "reminders"} queued for {sentSummary.periodLabel}
+                            {sentSummary.succeededCount} sent
+                            {sentSummary.failedCount > 0 ? `, ${sentSummary.failedCount} failed` : ""} for {sentSummary.periodLabel}
                         </AlertTitle>
-                        <AlertDescription className="text-green-800 dark:text-green-300">
-                            Simulated send complete. No emails were actually sent.
+                        <AlertDescription className="text-xs text-current/90">
+                            {sentSummary.failedCount === 0 ? (
+                                <span>A batch summary email has been sent to reply recipients.</span>
+                            ) : (
+                                <ul className="max-h-28 list-disc space-y-0.5 overflow-y-auto pl-5">
+                                    {sentSummary.failedResults.map((entry, index) => (
+                                        <li key={`${entry.professorName}-${index}`}>
+                                            {entry.professorName}: {entry.error || "Failed to deliver"}
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
                         </AlertDescription>
                     </Alert>
                 ) : (

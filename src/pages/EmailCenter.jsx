@@ -1,6 +1,11 @@
 import { useMemo, useState } from "react";
+import { AlertCircle } from "lucide-react";
 
+import { useEmailCenterData } from "@/firebase/hooks";
+
+import { Alert, AlertDescription, AlertTitle } from "@/shadcn/ui/alert";
 import { Card, CardContent, CardHeader } from "@/shadcn/ui/card";
+import { Spinner } from "@/shadcn/ui/spinner";
 
 import BatchSettingsSidebar from "@/components/emailCenter/BatchSettingsSidebar";
 import EmailCenterFilters, {
@@ -9,7 +14,11 @@ import EmailCenterFilters, {
 import EmailPreviewDialog from "@/components/emailCenter/EmailPreviewDialog";
 import ProfessorTransferList from "@/components/emailCenter/ProfessorTransferList";
 import SendConfirmDialog from "@/components/emailCenter/SendConfirmDialog";
-import { COLLECTION_PERIODS, MOCK_PROFESSORS } from "@/components/emailCenter/mockEmailCenterData";
+
+const COLLECTION_PERIODS = [
+    { value: "first-eight-and-sixteen", label: "First 8 Weeks & Full 16 Weeks" },
+    { value: "second-eight", label: "Second 8 Weeks" },
+];
 
 
 // --------------------------------------------------
@@ -78,8 +87,10 @@ function EmailCenter() {
 
 
     // --------------------------------------------------
-    // DERIVED DATA (SAMPLE MODE)
+    // LIVE DATA
     // --------------------------------------------------
+
+    const { semesterName, professors, isLoading, error } = useEmailCenterData();
 
     const activePeriod = useMemo(
         () => COLLECTION_PERIODS.find((period) => period.value === periodId) ?? COLLECTION_PERIODS[0],
@@ -94,7 +105,7 @@ function EmailCenter() {
     const filteredAvailableProfessors = useMemo(() => {
         const normalizedQuery = searchQuery.trim().toLowerCase();
 
-        return MOCK_PROFESSORS.filter((professor) => {
+        return professors.filter((professor) => {
             if (professor.periodId !== periodId) {
                 return false;
             }
@@ -134,13 +145,13 @@ function EmailCenter() {
 
             return true;
         }).sort(sortByLastFirst);
-    }, [periodId, selectedIdSet, searchQuery, sliderDays]);
+    }, [professors, periodId, selectedIdSet, searchQuery, sliderDays]);
 
     const selectedProfessors = useMemo(
-        () => MOCK_PROFESSORS
+        () => professors
             .filter((professor) => professor.periodId === periodId && selectedIdSet.has(professor.id))
             .sort(sortByLastFirst),
-        [periodId, selectedIdSet]
+        [professors, periodId, selectedIdSet]
     );
 
     // Keep only highlighted IDs that still match the current filter criteria.
@@ -198,9 +209,14 @@ function EmailCenter() {
 
     return (
         <div className="mx-auto max-w-7xl space-y-6 px-0 py-6 md:px-4">
-            <h1 className="px-4 text-3xl font-bold tracking-tight md:px-0">
-                Email Center
-            </h1>
+            <div className="flex flex-wrap items-baseline gap-3 px-4 md:px-0">
+                <h1 className="text-3xl font-bold tracking-tight">
+                    Email Center
+                </h1>
+                {semesterName && (
+                    <span className="text-sm text-muted-foreground">{semesterName}</span>
+                )}
+            </div>
 
             <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
                 <Card className="overflow-hidden py-0 rounded-none shadow-none md:rounded-xl md:pb-4">
@@ -217,26 +233,41 @@ function EmailCenter() {
                     </CardHeader>
 
                     <CardContent className="pt-4 px-3 md:px-4 md:pt-6">
-                        <ProfessorTransferList
-                            availableProfessors={filteredAvailableProfessors}
-                            selectedProfessors={selectedProfessors}
-                            highlightedAvailableIds={visibleAvailableHighlights}
-                            highlightedSelectedIds={highlightedSelectedIds}
-                            onToggleAvailable={(id) => toggleIdInList(setHighlightedAvailableIds, id)}
-                            onToggleSelected={(id) => toggleIdInList(setHighlightedSelectedIds, id)}
-                            onToggleSelectAllAvailable={(checked) => (
-                                setHighlightedAvailableIds(
-                                    checked ? filteredAvailableProfessors.map((professor) => professor.id) : []
-                                )
-                            )}
-                            onToggleSelectAllSelected={(checked) => (
-                                setHighlightedSelectedIds(
-                                    checked ? selectedProfessors.map((professor) => professor.id) : []
-                                )
-                            )}
-                            onMoveRight={handleMoveRight}
-                            onMoveLeft={handleMoveLeft}
-                        />
+                        {isLoading ? (
+                            <div className="flex h-64 items-center justify-center gap-2 text-sm text-muted-foreground">
+                                <Spinner />
+                                <span>Loading professors...</span>
+                            </div>
+                        ) : error ? (
+                            <Alert variant="destructive" className="border-destructive/40 bg-destructive/10">
+                                <AlertCircle />
+                                <AlertTitle>Failed to load Email Center data</AlertTitle>
+                                <AlertDescription className="text-xs">
+                                    {error.message || "Unable to load pending offerings."}
+                                </AlertDescription>
+                            </Alert>
+                        ) : (
+                            <ProfessorTransferList
+                                availableProfessors={filteredAvailableProfessors}
+                                selectedProfessors={selectedProfessors}
+                                highlightedAvailableIds={visibleAvailableHighlights}
+                                highlightedSelectedIds={highlightedSelectedIds}
+                                onToggleAvailable={(id) => toggleIdInList(setHighlightedAvailableIds, id)}
+                                onToggleSelected={(id) => toggleIdInList(setHighlightedSelectedIds, id)}
+                                onToggleSelectAllAvailable={(checked) => (
+                                    setHighlightedAvailableIds(
+                                        checked ? filteredAvailableProfessors.map((professor) => professor.id) : []
+                                    )
+                                )}
+                                onToggleSelectAllSelected={(checked) => (
+                                    setHighlightedSelectedIds(
+                                        checked ? selectedProfessors.map((professor) => professor.id) : []
+                                    )
+                                )}
+                                onMoveRight={handleMoveRight}
+                                onMoveLeft={handleMoveLeft}
+                            />
+                        )}
                     </CardContent>
                 </Card>
 
