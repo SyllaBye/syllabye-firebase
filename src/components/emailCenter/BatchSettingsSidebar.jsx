@@ -93,76 +93,84 @@ export default function BatchSettingsSidebar({
 
             <CardContent className="space-y-3 py-4">
                 {/* Recipient Breakdown + Email Preview Trigger */}
-                <div className="space-y-2 rounded-lg border bg-muted/30 p-3">
-                    <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-medium">
-                            Recipients ({selectedProfessors.length})
-                        </span>
+                <Card size="sm" className="bg-muted/30 shadow-none">
+                    <CardContent className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-sm font-medium">
+                                Recipients ({selectedProfessors.length})
+                            </span>
 
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="xs"
-                            className="text-muted-foreground"
-                            onClick={onOpenPreview}
-                        >
-                            <Eye className="h-3.5 w-3.5" />
-                            Preview Email
-                        </Button>
-                    </div>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="xs"
+                                className="text-muted-foreground"
+                                onClick={onOpenPreview}
+                            >
+                                <Eye className="h-3.5 w-3.5" />
+                                Preview Email
+                            </Button>
+                        </div>
 
-                    <div className="grid grid-cols-2 gap-2 rounded-lg border bg-background px-3 py-2 text-xs">
-                        <div>
-                            <span className="text-muted-foreground">First-time: </span>
-                            <span className="font-medium text-foreground">{firstTimeCount}</span>
-                        </div>
-                        <div>
-                            <span className="text-muted-foreground">Follow-up: </span>
-                            <span className="font-medium text-foreground">{followUpCount}</span>
-                        </div>
-                    </div>
-                </div>
+                        <Card size="sm" className="bg-background py-2 shadow-none">
+                            <CardContent className="grid grid-cols-2 gap-2 px-3 text-xs">
+                                <span>
+                                    <span className="text-muted-foreground">First-time: </span>
+                                    <span className="font-medium text-foreground">{firstTimeCount}</span>
+                                </span>
+                                <span>
+                                    <span className="text-muted-foreground">Follow-up: </span>
+                                    <span className="font-medium text-foreground">{followUpCount}</span>
+                                </span>
+                            </CardContent>
+                        </Card>
+                    </CardContent>
+                </Card>
 
                 {/* Reply Recipients */}
-                <div className="rounded-lg border bg-muted/30 p-3">
-                    <ReplyRecipientsPicker
-                        selectedDeveloperIds={selectedDeveloperIds}
-                        onAddDeveloper={onAddDeveloper}
-                        onRemoveDeveloper={onRemoveDeveloper}
-                    />
-                </div>
+                <Card size="sm" className="bg-muted/30 shadow-none">
+                    <CardContent>
+                        <ReplyRecipientsPicker
+                            selectedDeveloperIds={selectedDeveloperIds}
+                            onAddDeveloper={onAddDeveloper}
+                            onRemoveDeveloper={onRemoveDeveloper}
+                        />
+                    </CardContent>
+                </Card>
 
                 {/* Optional Plain-Text Note */}
-                <div className="space-y-2 rounded-lg border bg-muted/30 p-3">
-                    <div className="flex items-center justify-between gap-2">
-                        <Label
-                            htmlFor="batch-custom-note"
-                            className={`text-sm font-medium ${isMultiRecipient ? "text-amber-700 dark:text-amber-400" : ""}`}
-                        >
-                            {noteLabel}
-                            <span className="font-normal text-muted-foreground">(optional)</span>
-                        </Label>
-                        <span
-                            className={`text-xs tabular-nums ${
-                                customNote.length >= MAX_CUSTOM_NOTE_LENGTH
-                                    ? "font-medium text-destructive"
-                                    : "text-muted-foreground"
-                            }`}
-                        >
-                            {customNote.length} / {MAX_CUSTOM_NOTE_LENGTH}
-                        </span>
-                    </div>
-                    <Textarea
-                        id="batch-custom-note"
-                        value={customNote}
-                        maxLength={MAX_CUSTOM_NOTE_LENGTH}
-                        onChange={(event) => (
-                            onCustomNoteChange(event.target.value.slice(0, MAX_CUSTOM_NOTE_LENGTH))
-                        )}
-                        placeholder="Add an optional plain-text note included in every reminder..."
-                        className="max-h-56 resize-none bg-background"
-                    />
-                </div>
+                <Card size="sm" className="bg-muted/30 shadow-none">
+                    <CardContent className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                            <Label
+                                htmlFor="batch-custom-note"
+                                className={`text-sm font-medium ${isMultiRecipient ? "text-amber-700 dark:text-amber-400" : ""}`}
+                            >
+                                {noteLabel}
+                                <span className="font-normal text-muted-foreground">(optional)</span>
+                            </Label>
+                            <span
+                                className={`text-xs tabular-nums ${
+                                    customNote.length >= MAX_CUSTOM_NOTE_LENGTH
+                                        ? "font-medium text-destructive"
+                                        : "text-muted-foreground"
+                                }`}
+                            >
+                                {customNote.length} / {MAX_CUSTOM_NOTE_LENGTH}
+                            </span>
+                        </div>
+                        <Textarea
+                            id="batch-custom-note"
+                            value={customNote}
+                            maxLength={MAX_CUSTOM_NOTE_LENGTH}
+                            onChange={(event) => (
+                                onCustomNoteChange(event.target.value.slice(0, MAX_CUSTOM_NOTE_LENGTH))
+                            )}
+                            placeholder="Add an optional plain-text note included in every reminder..."
+                            className="max-h-56 resize-none bg-background"
+                        />
+                    </CardContent>
+                </Card>
             </CardContent>
 
             <CardFooter className="border-t bg-muted/20 py-3">

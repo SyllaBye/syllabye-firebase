@@ -8,6 +8,7 @@ import EmailCenterFilters, {
 } from "@/components/emailCenter/EmailCenterFilters";
 import EmailPreviewDialog from "@/components/emailCenter/EmailPreviewDialog";
 import ProfessorTransferList from "@/components/emailCenter/ProfessorTransferList";
+import SendConfirmDialog from "@/components/emailCenter/SendConfirmDialog";
 import { COLLECTION_PERIODS, MOCK_PROFESSORS } from "@/components/emailCenter/mockEmailCenterData";
 
 
@@ -72,7 +73,8 @@ function EmailCenter() {
     const [highlightedSelectedIds, setHighlightedSelectedIds] = useState([]);   // Checked rows in the right (Selected) panel.
     const [selectedDeveloperIds, setSelectedDeveloperIds] = useState([]);       // Developer user IDs added to Reply Recipients.
     const [customNote, setCustomNote] = useState("");                           // Optional plain-text note appended to reminder emails.
-    const [isPreviewOpen, setIsPreviewOpen] = useState(false);                  // Controls template preview modal visibility.
+    const [isPreviewOpen, setIsPreviewOpen] = useState(false);                  // Controls email preview modal visibility.
+    const [isConfirmOpen, setIsConfirmOpen] = useState(false);                  // Controls send dialog visibility.
 
 
     // --------------------------------------------------
@@ -183,6 +185,12 @@ function EmailCenter() {
         setHighlightedSelectedIds([]);
     }
 
+    function handleSendSuccess() {
+        setSelectedProfessorIds([]);
+        setHighlightedSelectedIds([]);
+        setCustomNote("");
+    }
+
 
     // --------------------------------------------------
     // RENDER
@@ -245,7 +253,7 @@ function EmailCenter() {
                     customNote={customNote}
                     onCustomNoteChange={setCustomNote}
                     onOpenPreview={() => setIsPreviewOpen(true)}
-                    onOpenConfirm={() => {}}
+                    onOpenConfirm={() => setIsConfirmOpen(true)}
                 />
             </div>
 
@@ -254,6 +262,16 @@ function EmailCenter() {
                 onOpenChange={setIsPreviewOpen}
                 expirationLabel={activePeriod.expirationLabel}
                 customNote={customNote}
+            />
+
+            <SendConfirmDialog
+                open={isConfirmOpen}
+                onOpenChange={setIsConfirmOpen}
+                activePeriod={activePeriod}
+                selectedProfessors={selectedProfessors}
+                selectedDeveloperIds={selectedDeveloperIds}
+                customNote={customNote}
+                onSendSuccess={handleSendSuccess}
             />
         </div>
     );

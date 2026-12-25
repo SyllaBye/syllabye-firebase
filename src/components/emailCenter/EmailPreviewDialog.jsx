@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
-import { AlertCircle, LoaderCircle } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 
 import { previewSyllabusReminder } from "@/firebase/functions";
 
+import { Alert, AlertDescription, AlertTitle } from "@/shadcn/ui/alert";
 import { Button } from "@/shadcn/ui/button";
+import { Card, CardContent } from "@/shadcn/ui/card";
 import {
     Dialog,
     DialogContent,
@@ -12,6 +14,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@/shadcn/ui/dialog";
+import { Spinner } from "@/shadcn/ui/spinner";
 
 
 // Hardcoded sample recipient so previews stay predictable regardless of current selection.
@@ -98,32 +101,40 @@ export default function EmailPreviewDialog({
                 </DialogHeader>
 
                 <div className="space-y-3">
-                    <div className="text-xs text-muted-foreground">
+                    <p className="text-xs text-muted-foreground">
                         Sample recipient: {SAMPLE_PROFESSOR.nameFirst} {SAMPLE_PROFESSOR.nameLast}
-                    </div>
+                    </p>
 
                     {/* Keep subject bar mounted in all states so the dialog height never jumps. */}
-                    <div className="rounded-lg border bg-muted/40 px-3 py-2 text-xs">
-                        <span className="font-medium text-muted-foreground">Subject: </span>
-                        <span className="font-medium text-foreground">
-                            {isLoading ? "Loading..." : preview?.subject || "—"}
-                        </span>
-                    </div>
+                    <Card size="sm" className="bg-muted/40 py-2 shadow-none">
+                        <CardContent className="px-3 text-xs">
+                            <span className="font-medium text-muted-foreground">Subject: </span>
+                            <span className="font-medium text-foreground">
+                                {isLoading ? "Loading..." : preview?.subject || "—"}
+                            </span>
+                        </CardContent>
+                    </Card>
 
                     {/* Shared snug height prevents both loading shift and excessive bottom whitespace. */}
                     {isLoading && (
-                        <div className="flex h-100 max-h-[80vh] items-center justify-center gap-2 rounded-lg border bg-muted/20 text-sm text-muted-foreground">
-                            <LoaderCircle className="h-4 w-4 animate-spin" />
-                            <span>Loading email preview...</span>
-                        </div>
+                        <Card size="sm" className="h-100 max-h-[80vh] items-center justify-center bg-muted/20 shadow-none">
+                            <CardContent className="flex items-center gap-2 text-sm text-muted-foreground">
+                                <Spinner />
+                                <span>Loading email preview...</span>
+                            </CardContent>
+                        </Card>
                     )}
 
                     {!isLoading && errorMessage && (
-                        <div className="flex h-100 max-h-[80vh] flex-col items-center justify-center gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-6 text-center text-sm text-destructive">
-                            <AlertCircle className="h-5 w-5" />
-                            <p className="font-medium">Preview unavailable</p>
-                            <p className="text-xs">{errorMessage}</p>
-                        </div>
+                        <Card size="sm" className="h-100 max-h-[80vh] items-center justify-center bg-muted/20 shadow-none">
+                            <CardContent className="w-full max-w-md">
+                                <Alert variant="destructive" className="border-destructive/40 bg-destructive/10">
+                                    <AlertCircle />
+                                    <AlertTitle>Preview unavailable</AlertTitle>
+                                    <AlertDescription className="text-xs">{errorMessage}</AlertDescription>
+                                </Alert>
+                            </CardContent>
+                        </Card>
                     )}
 
                     {!isLoading && !errorMessage && preview && (
