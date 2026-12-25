@@ -23,7 +23,7 @@ const {
 const { validateTicketEmailSender } = require("./utils/inbound/validateTicketEmailSender.js")
 const { hashEmailBuffer } = require("./utils/shared/hashEmailBuffer.js")
 const { loadTicketParticipants } = require("./utils/shared/loadTicketParticipants.js")
-const { getTicketExpirationStatus } = require("./utils/shared/reminderHelpers.js")
+const { getCurrentSemesterKey, getTicketExpirationStatus } = require("./utils/shared/reminderHelpers.js")
 const { uploadRawEmailToStorage } = require("./utils/shared/uploadRawEmailToStorage.js")
 const { createEmailMessageRecord } = require("./utils/shared/createEmailMessageRecord.js")
 const { updateEmailMessageDelivery } = require("./utils/shared/updateEmailMessageDelivery.js")
@@ -149,10 +149,11 @@ exports.receiveInboundEmail = onRequest({
             throw error
         }
 
-        // 6. Validate ticket expiration before archiving or recording a message doc.
-        const expirationStatus = getTicketExpirationStatus(ticket)
+        // 6. Validate that the ticket belongs to the current active semester.
+        const currentSemesterKey = await getCurrentSemesterKey()
+        const expirationStatus = getTicketExpirationStatus(ticket, currentSemesterKey)
         if (expirationStatus === "INVALID") {
-            throw new Error(`Ticket "${ticket.id}" is missing a valid expiresAt timestamp.`)
+            throw new Error(`Ticket "${ticket.id}" or Remote Config is missing a valid semesterKey.`)
         }
 
         if (expirationStatus === "EXPIRED") {
@@ -165,7 +166,7 @@ exports.receiveInboundEmail = onRequest({
         const messageKey = hashEmailBuffer(emailBuffer)
         const participants = await loadTicketParticipants(ticket)
 
-        // 8. Validate that the sender matches professorKey or assignedRespondentKeys.
+        // 8. Validate that the sender matches professorKey, createdBy, or assignedRespondentKeys.
         const { allowed, senderKey, senderName } = validateTicketEmailSender(email.sender, participants)
         const status = allowed ? "PENDING" : "DENIED"
 

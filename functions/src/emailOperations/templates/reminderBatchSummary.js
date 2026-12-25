@@ -84,31 +84,24 @@ function normalizeResult(result) {
  * @param {{ name?: string, email?: string }} [data.sender] - User who initiated the batch.
  * @param {Array<{ name?: string, email?: string }>} [data.assignedRespondents] - Assigned respondents on the batch.
  * @param {Array<{ professorName?: string, professorEmail?: string, ticketKey?: string, status?: string, error?: string }>} [data.results] - Per-professor delivery results.
- * @param {boolean} [data.isFollowUp] - True for follow-up reminder batches, false for initial reminder batches.
  * @returns {{ subject: string, text: string, html: string }} Rendered email content.
  */
 function reminderBatchSummary({
     sender,
     assignedRespondents,
-    results,
-    isFollowUp
+    results
 } = {}) {
-    // 1. Normalize sender, respondents, batch type, and per-professor results.
+    // 1. Normalize sender, respondents, and per-professor results.
     const normalizedSender = normalizePerson(sender)
     const normalizedRespondents = Array.isArray(assignedRespondents)
         ? assignedRespondents.map(normalizePerson)
         : []
     const normalizedResults = (Array.isArray(results) ? results : []).map(entry => {
         const statusInfo = normalizeResult(entry)
-        const rawType = cleanLine(entry?.type).toUpperCase()
-        const type = rawType === "FOLLOW-UP" || rawType === "INITIAL"
-            ? rawType
-            : (isFollowUp ? "FOLLOW-UP" : "INITIAL")
         return {
             professorName: cleanLine(entry?.professorName) || "Unknown",
             professorEmail: cleanLine(entry?.professorEmail) || "—",
             ticketKey: cleanLine(entry?.ticketKey) || "—",
-            type,
             succeeded: statusInfo.succeeded,
             statusLabel: statusInfo.label,
             rawStatus: statusInfo.rawStatus,
@@ -119,24 +112,16 @@ function reminderBatchSummary({
     const totalCount = normalizedResults.length
     const succeededCount = normalizedResults.filter(item => item.succeeded).length
     const failedCount = totalCount - succeededCount
-    const initialCount = normalizedResults.filter(item => item.type === "INITIAL").length
-    const followUpCount = normalizedResults.filter(item => item.type === "FOLLOW-UP").length
-    const batchType = initialCount > 0 && followUpCount > 0
-        ? "Reminder Batch"
-        : (followUpCount > 0 || (totalCount === 0 && isFollowUp))
-            ? "Follow-Up Reminder Batch"
-            : "Initial Reminder Batch"
 
-    // 2. Build subject line clearly reflecting batch type and outcome.
+    // 2. Build subject line clearly reflecting batch outcome.
     const subject = failedCount > 0
-        ? `Syllabye ${batchType} Summary: ${succeededCount} Succeeded, ${failedCount} Failed`
-        : `Syllabye ${batchType} Summary: ${succeededCount}/${totalCount} Succeeded`
+        ? `Syllabye Reminder Batch Summary: ${succeededCount} Succeeded, ${failedCount} Failed`
+        : `Syllabye Reminder Batch Summary: ${succeededCount}/${totalCount} Succeeded`
 
-    // 3. Build plain-text body listing sender, respondents, batch type, and every result.
+    // 3. Build plain-text body listing sender, respondents, and every result.
     const textLines = [
-        `Syllabye ${batchType} Summary`,
+        "Syllabye Reminder Batch Summary",
         "",
-        `Batch type: ${batchType}`,
         `Sender: ${formatPersonText(normalizedSender)}`,
         "Assigned respondents:"
     ]
@@ -151,7 +136,7 @@ function reminderBatchSummary({
 
     textLines.push(
         "",
-        `Results: ${totalCount} total (${initialCount} initial, ${followUpCount} follow-up | ${succeededCount} succeeded, ${failedCount} failed)`,
+        `Results: ${totalCount} total (${succeededCount} succeeded, ${failedCount} failed)`,
         ""
     )
 
@@ -163,7 +148,7 @@ function reminderBatchSummary({
                     ? ""
                     : ` | Error: Status ${item.rawStatus}`
             textLines.push(
-                `${index + 1}. [${item.type}] [${item.statusLabel}] ${item.professorName} <${item.professorEmail}> | Ticket: ${item.ticketKey}${errorSuffix}`
+                `${index + 1}. [${item.statusLabel}] ${item.professorName} <${item.professorEmail}> | Ticket: ${item.ticketKey}${errorSuffix}`
             )
         })
     } else {
@@ -189,7 +174,6 @@ function reminderBatchSummary({
                     <tr style="background-color:#f1f5f9;">
                         <th align="left" style="padding:8px;border:1px solid #e2e8f0;">Professor</th>
                         <th align="left" style="padding:8px;border:1px solid #e2e8f0;">Email</th>
-                        <th align="left" style="padding:8px;border:1px solid #e2e8f0;">Type</th>
                         <th align="left" style="padding:8px;border:1px solid #e2e8f0;">Ticket</th>
                         <th align="left" style="padding:8px;border:1px solid #e2e8f0;">Status</th>
                         <th align="left" style="padding:8px;border:1px solid #e2e8f0;">Error</th>
@@ -208,7 +192,6 @@ function reminderBatchSummary({
         return `<tr>
                         <td style="padding:8px;border:1px solid #e2e8f0;vertical-align:top;">${escapeHtml(item.professorName)}</td>
                         <td style="padding:8px;border:1px solid #e2e8f0;vertical-align:top;">${escapeHtml(item.professorEmail)}</td>
-                        <td style="padding:8px;border:1px solid #e2e8f0;vertical-align:top;">${escapeHtml(item.type)}</td>
                         <td style="padding:8px;border:1px solid #e2e8f0;vertical-align:top;">${escapeHtml(item.ticketKey)}</td>
                         <td style="padding:8px;border:1px solid #e2e8f0;vertical-align:top;"><span style="display:inline-block;padding:2px 6px;border-radius:4px;font-weight:600;font-size:11px;${badgeStyle}">${escapeHtml(item.statusLabel)}</span></td>
                         <td style="padding:8px;border:1px solid #e2e8f0;vertical-align:top;color:#475569;">${detailText}</td>
@@ -219,8 +202,7 @@ function reminderBatchSummary({
         : `<p style="margin:0;color:#64748b;">No professor results were recorded for this batch.</p>`
 
     // 5. Assemble the full HTML email using the shared layout.
-    const bodyHtml = `<p style="margin:0 0 8px 0;"><strong>Batch type:</strong> ${escapeHtml(batchType)}</p>
-                            <p style="margin:0 0 8px 0;"><strong>Sender:</strong> ${formatPersonHtml(normalizedSender)}</p>
+    const bodyHtml = `<p style="margin:0 0 8px 0;"><strong>Sender:</strong> ${formatPersonHtml(normalizedSender)}</p>
                             <div style="margin:0 0 16px 0;">
                                 <strong>Assigned respondents:</strong>
                                 ${respondentsHtml}
@@ -235,7 +217,7 @@ function reminderBatchSummary({
 
     const html = wrapEmailLayout({
         title: subject,
-        subtitle: `${batchType} Summary`,
+        subtitle: "Reminder Batch Summary",
         bodyHtml,
         maxWidth: 720
     })

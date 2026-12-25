@@ -244,8 +244,8 @@ test("reminderBatchSummary renders sender, respondents, mixed types, and succeed
             { name: "Lee Coord", email: "coord@example.edu" }
         ],
         results: [
-            { professorName: "Prof One", professorEmail: "p1@example.edu", ticketKey: "t-1", type: "INITIAL", status: "SUCCESS", error: null },
-            { professorName: "Prof Two", professorEmail: "p2@example.edu", ticketKey: "t-2", type: "FOLLOW-UP", status: "ERROR", error: "SES rejected <bad>" }
+            { professorName: "Prof One", professorEmail: "p1@example.edu", ticketKey: "t-1", status: "SUCCESS", error: null },
+            { professorName: "Prof Two", professorEmail: "p2@example.edu", ticketKey: "t-2", status: "ERROR", error: "SES rejected <bad>" }
         ]
     })
 
@@ -255,26 +255,19 @@ test("reminderBatchSummary renders sender, respondents, mixed types, and succeed
     assert.ok(rendered.text.includes("Alex Admin <admin@example.edu>"))
     assert.ok(rendered.text.includes("Sam Staff <staff@example.edu>"))
     assert.ok(rendered.text.includes("Lee Coord <coord@example.edu>"))
-    assert.ok(rendered.text.includes("[INITIAL] [SUCCEEDED] Prof One"))
-    assert.ok(rendered.text.includes("[FOLLOW-UP] [FAILED] Prof Two"))
+    assert.ok(rendered.text.includes("[SUCCEEDED] Prof One"))
+    assert.ok(rendered.text.includes("[FAILED] Prof Two"))
+    assert.ok(!rendered.text.includes("[INITIAL]"))
+    assert.ok(!rendered.text.includes("[FOLLOW-UP]"))
     assert.ok(rendered.text.includes("SES rejected <bad>"))
 
     assert.ok(rendered.html.includes("Alex Admin &lt;admin@example.edu&gt;"))
     assert.ok(rendered.html.includes("Sam Staff &lt;staff@example.edu&gt;"))
-    assert.ok(rendered.html.includes("INITIAL"))
-    assert.ok(rendered.html.includes("FOLLOW-UP"))
     assert.ok(rendered.html.includes("SUCCEEDED"))
     assert.ok(rendered.html.includes("FAILED"))
+    assert.ok(!rendered.html.includes(">Type<"))
     assert.ok(rendered.html.includes("SES rejected &lt;bad&gt;"))
     assert.ok(!rendered.html.includes("<bad>"))
-
-    const initial = templates.reminderBatchSummary({
-        sender: { name: "Alex Admin", email: "admin@example.edu" },
-        assignedRespondents: [],
-        results: [],
-        isFollowUp: false
-    })
-    assert.ok(initial.subject.includes("Initial Reminder Batch"))
 })
 
 test("notice templates render escaped supportEmail and replyAddress", () => {
@@ -650,6 +643,10 @@ test("receiveInboundEmail handles missing ticket, expired ticket, SNS retry, den
             "./utils/inbound/validateTicketEmailSender.js": {
                 validateTicketEmailSender: () => senderResult
             },
+            "./utils/shared/reminderHelpers.js": {
+                getCurrentSemesterKey: async () => "2027_1",
+                getTicketExpirationStatus
+            },
             "./utils/shared/loadTicketParticipants.js": {
                 loadTicketParticipants: async () => ({ allParticipants: participants })
             },
@@ -708,8 +705,8 @@ test("receiveInboundEmail handles missing ticket, expired ticket, SNS retry, den
         return { handler: mod.receiveInboundEmail, request, events }
     }
 
-    const futureTicket = { id: "CaseTicket", data: () => ({ expiresAt: fakeTimestamp(Date.now() + 60_000) }) }
-    const expiredTicket = { id: "CaseTicket", data: () => ({ expiresAt: fakeTimestamp(Date.now() - 60_000) }) }
+    const futureTicket = { id: "CaseTicket", data: () => ({ semesterKey: "2027_1" }) }
+    const expiredTicket = { id: "CaseTicket", data: () => ({ semesterKey: "2026_3" }) }
 
     // 1. TicketNotFoundError -> 200 + ticketNotFound notice + S3 delete
     {
@@ -833,20 +830,56 @@ test("validateTicketEmailSender is a pure in-memory check over pre-loaded partic
 
 test("getTicketExpirationStatus distinguishes OPEN, EXPIRED, and INVALID tickets", () => {
     assert.strictEqual(
-        getTicketExpirationStatus({ data: () => ({ expiresAt: { toMillis: () => Date.now() + 60_000 } }) }),
+        getTicketExpirationStatus({ data: () => ({ semesterKey: "2027_1" }) }, "2027_1"),
         "OPEN"
     )
     assert.strictEqual(
-        getTicketExpirationStatus({ data: () => ({ expiresAt: { toMillis: () => Date.now() - 60_000 } }) }),
+        getTicketExpirationStatus({ data: () => ({ semesterKey: "2026_3" }) }, "2027_1"),
         "EXPIRED"
     )
-    assert.strictEqual(getTicketExpirationStatus({ data: () => ({}) }), "INVALID")
-    assert.strictEqual(getTicketExpirationStatus(null), "INVALID")
+    assert.strictEqual(getTicketExpirationStatus({ data: () => ({}) }, "2027_1"), "INVALID")
+    assert.strictEqual(getTicketExpirationStatus({ data: () => ({ semesterKey: "2027_1" }) }, ""), "INVALID")
+    assert.strictEqual(getTicketExpirationStatus(null, "2027_1"), "INVALID")
+})
+
+test("loadTicketParticipants automatically includes createdBy in respondents and allParticipants", async () => {
+    const users = {
+        admin1: { email: "admin@example.edu", nameFirst: "Alex", nameLast: "Admin" },
+        dev1: { email: "dev@example.edu", nameFirst: "Sam", nameLast: "Dev" },
+        prof1: { email: "prof@example.edu", nameFirst: "Pat", nameLast: "Prof" }
+    }
+    const { loadTicketParticipants } = loadWithMocks(
+        path.join(EMAIL_OPS_DIR, "utils", "shared", "loadTicketParticipants.js"),
+        {
+            "firebase-admin/firestore": {
+                getFirestore: () => ({
+                    collection: () => ({ doc: (id) => ({ id }) }),
+                    getAll: async (...refs) => refs.map(ref => ({
+                        id: ref.id,
+                        exists: Boolean(users[ref.id]),
+                        data: () => users[ref.id]
+                    }))
+                })
+            }
+        }
+    )
+
+    const result = await loadTicketParticipants({
+        id: "ticket-1",
+        data: () => ({
+            professorKey: "prof1",
+            createdBy: "admin1",
+            assignedRespondentKeys: ["dev1", "admin1"]
+        })
+    })
+
+    assert.deepStrictEqual(result.respondents.map(u => u.key), ["admin1", "dev1"])
+    assert.deepStrictEqual(result.allParticipants.map(u => u.key), ["prof1", "admin1", "dev1"])
 })
 
 // --- sendSyllabusReminders ---
 
-test("sendSyllabusReminders creates standalone tickets, updates users.lastRemindedAt only on SUCCESS, rejects duplicates, and skips orphans", async () => {
+test("sendSyllabusReminders creates semesterKey tickets, filters respondents to developers, blocks developer->non-developer sends, and looks up offerings server-side", async () => {
     const tickets = new Map()
     const userUpdates = []
     const broadcasts = []
@@ -854,16 +887,52 @@ test("sendSyllabusReminders creates standalone tickets, updates users.lastRemind
     let nextId = 0
 
     const users = {
-        admin1: { email: "admin@example.edu", nameFirst: "Alex", nameLast: "Admin" },
-        resp1: { email: "staff1@example.edu", nameFirst: "Sam", nameLast: "One" },
-        resp2: { email: "admin@example.edu", nameFirst: "Alex", nameLast: "Admin" },
+        admin1: { email: "admin@example.edu", nameFirst: "Alex", nameLast: "Admin", activeAdmin: true },
+        devAdmin: { email: "dev@example.edu", nameFirst: "Dev", nameLast: "Admin", activeAdmin: true, activeDeveloper: true },
+        dev1: { email: "dev1@example.edu", nameFirst: "Sam", nameLast: "Dev", activeDeveloper: true },
+        nonDev: { email: "staff@example.edu", nameFirst: "Pat", nameLast: "Staff", activeAdmin: true },
         profNew: { email: "prof1@example.edu", nameFirst: "Pat", nameLast: "New" },
         profPrev: { email: "prof2@example.edu", nameFirst: "Pat", nameLast: "Prev", lastRemindedAt: fakeTimestamp(1_600_000_000_000) },
-        profFail: { email: "prof3@example.edu", nameFirst: "Pat", nameLast: "Fail" }
+        profFail: { email: "prof3@example.edu", nameFirst: "Pat", nameLast: "Fail" },
+        profDev: { email: "profdev@example.edu", nameFirst: "Dev", nameLast: "Prof", activeDeveloper: true }
     }
 
+    const periods = [
+        { id: "sixteen-weeks", data: () => ({ collectionGroup: "first-eight-and-sixteen" }) },
+        { id: "second-eight-weeks", data: () => ({ collectionGroup: "second-eight" }) }
+    ]
+    const offerings = [
+        { id: "o1", data: () => ({ semesterKey: "2027_1", termKey: "sixteen-weeks", statusKey: "NOT_UPLOADED", subjectKey: "CPSC", courseCode: "44000", sectionCodeKey: "001", professorKey: "profNew" }) },
+        { id: "o2", data: () => ({ semesterKey: "2027_1", termKey: "sixteen-weeks", statusKey: "DENIED", subjectKey: "MATH", courseCode: "101", sectionCodeKey: "002", professorKey: "profPrev" }) },
+        { id: "o3", data: () => ({ semesterKey: "2027_1", termKey: "sixteen-weeks", statusKey: "NOT_UPLOADED", subjectKey: "MATH", courseCode: "102", sectionCodeKey: "001", professorKey: "profFail" }) },
+        { id: "o4", data: () => ({ semesterKey: "2027_1", termKey: "sixteen-weeks", statusKey: "NOT_UPLOADED", subjectKey: "DATA", courseCode: "20000", sectionCodeKey: "003", professorKey: "profDev" }) }
+    ]
+    const courses = [
+        { id: "c1", data: () => ({ subjectKey: "CPSC", courseCode: "44000", name: "Software Engineering" }) },
+        { id: "c2", data: () => ({ subjectKey: "DATA", courseCode: "20000", name: "Intro to Data Science" }) }
+    ]
+
+    const makeQuery = (docs, filters = []) => ({
+        where(field, op, value) {
+            return makeQuery(docs, [...filters, { field, op, value }])
+        },
+        async get() {
+            const matched = docs.filter(doc => {
+                const data = doc.data()
+                return filters.every(({ field, op, value }) =>
+                    op === "==" ? data[field] === value : op === "in" ? value.includes(data[field]) : true
+                )
+            })
+            return { docs: matched }
+        }
+    })
+
+    let activeCaller = "admin1"
     const fakeDb = {
         collection(name) {
+            if (name === "periods") return makeQuery(periods)
+            if (name === "offerings") return makeQuery(offerings)
+            if (name === "courses") return makeQuery(courses)
             return {
                 doc(id) {
                     const docId = id || `ticket-${++nextId}`
@@ -917,15 +986,16 @@ test("sendSyllabusReminders creates standalone tickets, updates users.lastRemind
             "firebase-admin/firestore": {
                 getFirestore: () => fakeDb,
                 FieldValue: { serverTimestamp: () => "SERVER_TS" },
-                Timestamp: {
-                    now: () => fakeTimestamp(1_700_000_000_000),
-                    fromDate: (d) => fakeTimestamp(d.getTime())
-                }
+                Timestamp: { now: () => fakeTimestamp(1_700_000_000_000) }
+            },
+            "./utils/shared/reminderHelpers.js": {
+                formatDisplayName: (f, l) => [f, l].filter(Boolean).join(" "),
+                getCurrentSemesterKey: async () => "2027_1"
             },
             "#utils/authorization.js": {
                 requireAdmin: async () => ({
-                    id: "admin1",
-                    data: () => users.admin1
+                    id: activeCaller,
+                    data: () => users[activeCaller]
                 })
             },
             "#config/secrets.js": {
@@ -960,67 +1030,54 @@ test("sendSyllabusReminders creates standalone tickets, updates users.lastRemind
     await assert.rejects(
         () => sendSyllabusReminders({
             data: {
-                items: [
-                    { professorKey: "profNew", offerings: ["CPSC 101"] },
-                    { professorKey: "profNew", offerings: ["CPSC 102"] }
-                ],
-                expiresAt: new Date(Date.now() + 86_400_000).toISOString()
+                professorKeys: ["profNew", "profNew"],
+                collectionGroup: "first-eight-and-sixteen"
             }
         }),
         /Duplicate professorKey/
     )
 
+    // Normal admin batch: filters non-developer respondents, skips missing profs, uses semesterKey.
     const result = await sendSyllabusReminders({
         data: {
-            items: [
-                { professorKey: "profNew", offerings: ["CPSC 24500-001"] },
-                { professorKey: "profPrev", offerings: ["MATH 101"] },
-                { professorKey: "profFail", offerings: ["MATH 102"] },
-                { professorKey: "missingProf", offerings: ["MATH 103"] }
-            ],
-            assignedRespondentKeys: ["resp1", "resp2", "resp1", "missing-user"],
-            expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
-            deadline: "May 1, 2027",
+            professorKeys: ["profNew", "profPrev", "profFail", "missingProf"],
+            collectionGroup: "first-eight-and-sixteen",
+            assignedRespondentKeys: ["dev1", "nonDev", "dev1", "missing-user"],
             customNote: "Thanks!"
         }
     })
 
-    // 3 valid professors got standalone tickets; missingProf left no orphan ticket.
     assert.strictEqual(tickets.size, 3)
     assert.strictEqual(result.results.length, 4)
+    assert.strictEqual(result.results.find(r => r.professorEmail === "prof1@example.edu").status, "SUCCESS")
+    assert.strictEqual(result.results.find(r => r.professorEmail === "prof2@example.edu").status, "SUCCESS")
+    assert.strictEqual(result.results.find(r => r.professorEmail === "prof3@example.edu").status, "ERROR")
+    assert.strictEqual(result.results.find(r => r.professorName === "missingProf").ticketKey, null)
 
-    const rNew = result.results.find(r => r.professorEmail === "prof1@example.edu")
-    const rPrev = result.results.find(r => r.professorEmail === "prof2@example.edu")
-    const rFail = result.results.find(r => r.professorEmail === "prof3@example.edu")
-    const rMissing = result.results.find(r => r.professorName === "missingProf")
-
-    assert.strictEqual(rNew.type, "INITIAL")
-    assert.strictEqual(rNew.status, "SUCCESS")
-    assert.strictEqual(rPrev.type, "FOLLOW-UP")
-    assert.strictEqual(rPrev.status, "SUCCESS")
-    assert.strictEqual(rFail.status, "ERROR")
-    assert.strictEqual(rMissing.ticketKey, null)
-    assert.strictEqual(rMissing.status, "ERROR")
-
-    // Ticket doc has canonical schema WITHOUT lastRemindedAt.
     const storedTicket = tickets.get("ticket-1")
     assert.deepStrictEqual(
         Object.keys(storedTicket).sort(),
-        ["assignedRespondentKeys", "createdAt", "createdBy", "expiresAt", "professorKey"]
+        ["assignedRespondentKeys", "createdAt", "createdBy", "professorKey", "semesterKey"]
     )
-    assert.ok(!("lastRemindedAt" in storedTicket))
-    assert.ok(!("replyAddress" in storedTicket))
-    assert.deepStrictEqual(storedTicket.assignedRespondentKeys, ["resp1", "resp2"])
+    assert.strictEqual(storedTicket.semesterKey, "2027_1")
+    assert.deepStrictEqual(storedTicket.assignedRespondentKeys, ["dev1"])
 
-    // lastRemindedAt updated ONLY on users/{professorKey} for SUCCESS deliveries.
     assert.deepStrictEqual(userUpdates, [
         { collection: "users", id: "profNew", patch: { lastRemindedAt: "SERVER_TS" } },
         { collection: "users", id: "profPrev", patch: { lastRemindedAt: "SERVER_TS" } }
     ])
-
-    // Single deduplicated batch summary from no-reply@syllabye.org.
     assert.strictEqual(notices.length, 1)
-    assert.strictEqual(notices[0].templateName, "reminderBatchSummary")
-    assert.strictEqual(notices[0].fromAddress, "no-reply@syllabye.org")
-    assert.deepStrictEqual(notices[0].recipientEmails, ["admin@example.edu", "staff1@example.edu"])
+    assert.deepStrictEqual(notices[0].recipientEmails, ["admin@example.edu", "dev1@example.edu"])
+
+    // Developer caller safeguard: blocks non-developer professor, allows developer professor.
+    activeCaller = "devAdmin"
+    const devResult = await sendSyllabusReminders({
+        data: {
+            professorKeys: ["profNew", "profDev"],
+            collectionGroup: "first-eight-and-sixteen"
+        }
+    })
+    assert.strictEqual(devResult.results.find(r => r.professorEmail === "prof1@example.edu").status, "ERROR")
+    assert.ok(devResult.results.find(r => r.professorEmail === "prof1@example.edu").error.includes("only send reminders to other developers"))
+    assert.strictEqual(devResult.results.find(r => r.professorEmail === "profdev@example.edu").status, "SUCCESS")
 })

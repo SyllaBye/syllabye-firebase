@@ -1,4 +1,4 @@
-const { HttpsError } = require("firebase-functions/v2/https")
+const { getRemoteConfig } = require("firebase-admin/remote-config")
 
 const ALLOWED_STATUSES = new Set(["PENDING", "SUCCESS", "DENIED", "ERROR"])
 
@@ -16,56 +16,38 @@ function formatDisplayName(nameFirst, nameLast) {
 }
 
 /**
- * Normalizes a string array of course offerings.
+ * Reads the active semester document key from Firebase Remote Config.
  *
- * @param {*} offerings - Candidate offerings array.
- * @param {string} fieldLabel - Label used in validation error messages.
- * @param {Object} [options]
- * @param {boolean} [options.optional=false] - When true, null/undefined returns [].
- * @returns {string[]} Trimmed, non-empty offering labels.
+ * @returns {Promise<string>} Trimmed currentSemesterKey value, or empty string when unset.
  */
-function normalizeOfferings(offerings, fieldLabel, { optional = false } = {}) {
-    if (optional && (offerings === undefined || offerings === null)) {
-        return []
-    }
-
-    if (!Array.isArray(offerings)) {
-        throw new HttpsError("invalid-argument", `${fieldLabel} must be an array of strings.`)
-    }
-
-    const normalized = []
-    for (const offering of offerings) {
-        if (typeof offering !== "string") {
-            throw new HttpsError("invalid-argument", `${fieldLabel} must contain only strings.`)
-        }
-
-        const trimmed = offering.trim()
-        if (trimmed) {
-            normalized.push(trimmed)
-        }
-    }
-
-    return normalized
+async function getCurrentSemesterKey() {
+    const template = await getRemoteConfig().getTemplate()
+    const rawValue = template.parameters?.currentSemesterKey?.defaultValue?.value
+    return typeof rawValue === "string" ? rawValue.trim() : ""
 }
 
 /**
- * Evaluates a ticket snapshot's expiresAt timestamp against the current time.
+ * Checks whether a ticket belongs to the currently active semester.
  *
  * @param {Object} ticket - Firestore ticket document snapshot (has .data()).
+ * @param {string} currentSemesterKey - Active semester key from Remote Config.
  * @returns {"OPEN"|"EXPIRED"|"INVALID"} Expiration status of the ticket.
  */
-function getTicketExpirationStatus(ticket) {
-    const expiresAt = ticket?.data?.()?.expiresAt
-    if (!expiresAt || typeof expiresAt.toMillis !== "function") {
+function getTicketExpirationStatus(ticket, currentSemesterKey) {
+    const ticketSemesterKey = ticket?.data?.()?.semesterKey
+    if (typeof ticketSemesterKey !== "string" || !ticketSemesterKey.trim()) {
+        return "INVALID"
+    }
+    if (typeof currentSemesterKey !== "string" || !currentSemesterKey.trim()) {
         return "INVALID"
     }
 
-    return Date.now() > expiresAt.toMillis() ? "EXPIRED" : "OPEN"
+    return ticketSemesterKey.trim() === currentSemesterKey.trim() ? "OPEN" : "EXPIRED"
 }
 
 module.exports = {
     ALLOWED_STATUSES,
     formatDisplayName,
-    normalizeOfferings,
+    getCurrentSemesterKey,
     getTicketExpirationStatus
 }

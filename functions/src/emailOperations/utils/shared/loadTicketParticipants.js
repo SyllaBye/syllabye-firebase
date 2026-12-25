@@ -28,13 +28,17 @@ async function loadTicketParticipants(ticket) {
         ? ticketData.professorKey.trim()
         : null
 
+    const createdBy = typeof ticketData.createdBy === "string" && ticketData.createdBy.trim()
+        ? ticketData.createdBy.trim()
+        : null
+
     const rawRespondentKeys = Array.isArray(ticketData.assignedRespondentKeys)
         ? ticketData.assignedRespondentKeys
         : []
 
     const respondentKeys = [
         ...new Set(
-            rawRespondentKeys
+            [createdBy, ...rawRespondentKeys]
                 .filter(key => typeof key === "string" && key.trim())
                 .map(key => key.trim())
         )

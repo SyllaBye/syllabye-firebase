@@ -15,7 +15,7 @@ const {
 } = require("./config.js")
 const { renderTemplate } = require("./templates/index.js")
 const { hashEmailBuffer } = require("./utils/shared/hashEmailBuffer.js")
-const { formatDisplayName, normalizeOfferings } = require("./utils/shared/reminderHelpers.js")
+const { formatDisplayName, getCurrentSemesterKey } = require("./utils/shared/reminderHelpers.js")
 const { uploadRawEmailToStorage } = require("./utils/shared/uploadRawEmailToStorage.js")
 const { createEmailMessageRecord } = require("./utils/shared/createEmailMessageRecord.js")
 const { composeRawEmail } = require("./utils/outbound/composeRawEmail.js")
@@ -23,61 +23,30 @@ const { broadcastTicketEmail } = require("./utils/outbound/broadcastTicketEmail.
 const { sendNoticeEmail } = require("./utils/outbound/sendNoticeEmail.js")
 
 const db = getFirestore()
+const PENDING_STATUS_KEYS = ["NOT_UPLOADED", "DENIED"]
 const awsConfig = {
     awsRegion: AWS_REGION,
     accessKeyId: AWS_ACCESS_KEY_ID,
     secretAccessKey: AWS_SECRET_ACCESS_KEY
 }
-const errorResult = (professorName, professorEmail, ticketKey, type, error) => ({
+const errorResult = (professorName, professorEmail, ticketKey, error) => ({
     professorName,
     professorEmail,
     ticketKey,
-    type,
     status: "ERROR",
     error
 })
 
 
 /**
- * Parses and validates an expiration timestamp from an ISO string or epoch ms.
- *
- * @param {*} rawExpiresAt - Incoming expiresAt payload value.
- * @returns {Date} Valid future Date instance.
- */
-function parseFutureExpiresAt(rawExpiresAt) {
-    if (
-        (typeof rawExpiresAt !== "string" || !rawExpiresAt.trim()) &&
-        (typeof rawExpiresAt !== "number" || !Number.isFinite(rawExpiresAt))
-    ) {
-        throw new HttpsError(
-            "invalid-argument",
-            "expiresAt must be a valid future ISO date string or epoch timestamp in milliseconds."
-        )
-    }
-
-    const expiresDate = new Date(rawExpiresAt)
-    if (Number.isNaN(expiresDate.getTime())) {
-        throw new HttpsError("invalid-argument", "expiresAt could not be parsed as a valid date.")
-    }
-
-    if (expiresDate.getTime() <= Date.now()) {
-        throw new HttpsError("invalid-argument", "expiresAt must be a date in the future.")
-    }
-
-    return expiresDate
-}
-
-
-/**
  * Validates and normalizes the sendSyllabusReminders callable payload.
- * Rejects duplicate professorKey entries within the same batch.
+ * Rejects duplicate professorKeys within the same batch.
  *
  * @param {*} data - Incoming request.data payload.
  * @returns {{
- *     items: Array<{ professorKey: string, offerings: string[], customNote?: string, isFollowUp?: boolean }>,
+ *     professorKeys: string[],
+ *     collectionGroup: string,
  *     assignedRespondentKeys: string[],
- *     expiresDate: Date,
- *     deadline: string,
  *     customNote: string|undefined
  * }} Normalized payload values.
  */
@@ -86,23 +55,17 @@ function validateReminderPayload(data) {
         throw new HttpsError("invalid-argument", "Request payload must be an object.")
     }
 
-    if (!Array.isArray(data.items) || data.items.length === 0) {
-        throw new HttpsError("invalid-argument", "items must be a non-empty array.")
+    if (!Array.isArray(data.professorKeys) || data.professorKeys.length === 0) {
+        throw new HttpsError("invalid-argument", "professorKeys must be a non-empty array.")
     }
 
     const seenProfessors = new Set()
-    const items = data.items.map((item, index) => {
-        if (!item || typeof item !== "object" || Array.isArray(item)) {
-            throw new HttpsError("invalid-argument", `items[${index}] must be an object.`)
-        }
-
-        const professorKey = typeof item.professorKey === "string"
-            ? item.professorKey.trim()
-            : ""
+    const professorKeys = data.professorKeys.map((rawKey, index) => {
+        const professorKey = typeof rawKey === "string" ? rawKey.trim() : ""
         if (!professorKey || professorKey.includes("/")) {
             throw new HttpsError(
                 "invalid-argument",
-                `items[${index}].professorKey must be a valid user document ID.`
+                `professorKeys[${index}] must be a valid user document ID.`
             )
         }
 
@@ -112,35 +75,17 @@ function validateReminderPayload(data) {
                 `Duplicate professorKey "${professorKey}" in batch.`
             )
         }
+
         seenProfessors.add(professorKey)
-
-        const offerings = normalizeOfferings(item.offerings, `items[${index}].offerings`)
-
-        if (
-            item.customNote !== undefined &&
-            item.customNote !== null &&
-            typeof item.customNote !== "string"
-        ) {
-            throw new HttpsError(
-                "invalid-argument",
-                `items[${index}].customNote must be a string when provided.`
-            )
-        }
-
-        if (item.isFollowUp !== undefined && typeof item.isFollowUp !== "boolean") {
-            throw new HttpsError(
-                "invalid-argument",
-                `items[${index}].isFollowUp must be a boolean when provided.`
-            )
-        }
-
-        return {
-            professorKey,
-            offerings,
-            customNote: typeof item.customNote === "string" ? item.customNote : undefined,
-            isFollowUp: item.isFollowUp
-        }
+        return professorKey
     })
+
+    const collectionGroup = typeof data.collectionGroup === "string"
+        ? data.collectionGroup.trim()
+        : ""
+    if (!collectionGroup) {
+        throw new HttpsError("invalid-argument", "collectionGroup must be a non-empty string.")
+    }
 
     let assignedRespondentKeys = []
     if (data.assignedRespondentKeys !== undefined && data.assignedRespondentKeys !== null) {
@@ -166,23 +111,6 @@ function validateReminderPayload(data) {
         assignedRespondentKeys = [...uniqueKeys]
     }
 
-    const expiresDate = parseFutureExpiresAt(data.expiresAt)
-
-    if (data.deadline !== undefined && data.deadline !== null && typeof data.deadline !== "string") {
-        throw new HttpsError("invalid-argument", "deadline must be a string when provided.")
-    }
-
-    const formattedFallbackDeadline = new Intl.DateTimeFormat("en-US", {
-        year: "numeric",
-        month: "long",
-        day: "numeric",
-        timeZone: "UTC"
-    }).format(expiresDate)
-
-    const deadline = typeof data.deadline === "string" && data.deadline.trim()
-        ? data.deadline.trim()
-        : formattedFallbackDeadline
-
     if (
         data.customNote !== undefined &&
         data.customNote !== null &&
@@ -192,18 +120,16 @@ function validateReminderPayload(data) {
     }
 
     return {
-        items,
+        professorKeys,
+        collectionGroup,
         assignedRespondentKeys,
-        expiresDate,
-        deadline,
         customNote: typeof data.customNote === "string" ? data.customNote : undefined
     }
 }
 
 
 /**
- * Fetches and validates assigned respondent user documents in a single batch read.
- * Missing user documents are skipped with a warning log.
+ * Fetches and validates assigned respondent user documents, keeping only active developers.
  *
  * @param {string[]} respondentKeys - Deduplicated respondent user IDs.
  * @returns {Promise<{
@@ -213,10 +139,7 @@ function validateReminderPayload(data) {
  */
 async function loadAssignedRespondents(respondentKeys) {
     if (respondentKeys.length === 0) {
-        return {
-            validRespondentKeys: [],
-            assignedRespondents: []
-        }
+        return { validRespondentKeys: [], assignedRespondents: [] }
     }
 
     const respondentDocs = await db.getAll(
@@ -233,10 +156,14 @@ async function loadAssignedRespondents(respondentKeys) {
         }
 
         const userData = userDoc.data() || {}
+        if (userData.activeDeveloper !== true) {
+            console.warn(`Skipping non-developer assigned respondent "${userDoc.id}".`)
+            continue
+        }
+
         const email = typeof userData.email === "string"
             ? userData.email.trim().toLowerCase()
             : ""
-
         if (!email) {
             console.warn(`Assigned respondent user document "${userDoc.id}" has no valid email.`)
         }
@@ -248,26 +175,81 @@ async function loadAssignedRespondents(respondentKeys) {
         })
     }
 
-    return {
-        validRespondentKeys,
-        assignedRespondents
-    }
+    return { validRespondentKeys, assignedRespondents }
 }
 
 
 /**
- * Sends syllabus reminders to an arbitrary batch of professors, creating a
- * standalone email-tickets document for every reminder (initial or follow-up).
+ * Queries pending offerings for the active semester and collection group,
+ * formatted as "SUBJECT CODE-SECTION: Course Name" grouped by professorKey.
+ *
+ * @param {string} currentSemesterKey - Active semester document key.
+ * @param {string} collectionGroup - Target collection group identifier.
+ * @param {Set<string>} targetProfessorKeys - Professors included in this batch.
+ * @returns {Promise<Map<string, string[]>>} Map of professorKey to formatted offering strings.
+ */
+async function loadPendingOfferingsByProfessor(currentSemesterKey, collectionGroup, targetProfessorKeys) {
+    const periodsSnap = await db.collection("periods")
+        .where("collectionGroup", "==", collectionGroup)
+        .get()
+    const matchingTermKeys = new Set(periodsSnap.docs.map(doc => doc.id))
+
+    if (matchingTermKeys.size === 0) {
+        return new Map()
+    }
+
+    const offeringsSnap = await db.collection("offerings")
+        .where("semesterKey", "==", currentSemesterKey)
+        .where("statusKey", "in", PENDING_STATUS_KEYS)
+        .get()
+
+    const relevantOfferings = offeringsSnap.docs
+        .map(doc => doc.data() || {})
+        .filter(data =>
+            matchingTermKeys.has(data.termKey) &&
+            targetProfessorKeys.has(data.professorKey)
+        )
+
+    if (relevantOfferings.length === 0) {
+        return new Map()
+    }
+
+    const coursesSnap = await db.collection("courses").get()
+    const courseNames = new Map()
+    for (const doc of coursesSnap.docs) {
+        const course = doc.data() || {}
+        courseNames.set(`${course.subjectKey}|${course.courseCode}`, course.name || "")
+    }
+
+    const byProfessor = new Map()
+    for (const offering of relevantOfferings) {
+        const codeLabel = `${offering.subjectKey} ${offering.courseCode}-${offering.sectionCodeKey}`
+        const courseName = courseNames.get(`${offering.subjectKey}|${offering.courseCode}`)
+        const formatted = courseName ? `${codeLabel}: ${courseName}` : codeLabel
+
+        if (!byProfessor.has(offering.professorKey)) {
+            byProfessor.set(offering.professorKey, [])
+        }
+        byProfessor.get(offering.professorKey).push(formatted)
+    }
+
+    return byProfessor
+}
+
+
+/**
+ * Sends syllabus reminders to a batch of professors, creating a standalone
+ * email-tickets document per reminder using semesterKey-based ticket lifetime.
  *
  * Updates users/{professorKey}.lastRemindedAt only when delivery succeeds,
- * and dispatches one batch summary email from no-reply@syllabye.org to the
- * deduplicated admin and assigned respondents.
+ * blocks developer accounts from emailing non-developers, and dispatches one
+ * batch summary email from no-reply@syllabye.org.
  *
  * @param {Object} request - Firebase callable request object.
  * @returns {Promise<{
- *     results: Array<{ professorName: string, professorEmail: string, ticketKey: string|null, type: string, status: string, error: string|null }>,
+ *     results: Array<{ professorName: string, professorEmail: string, ticketKey: string|null, status: string, error: string|null }>,
  *     notification: { skipped: boolean, successfulRecipients: string[], failedRecipients: string[] }
- * }>} Per-item results and summary notification outcome.
+ * }>} Per-professor results and summary notification outcome.
  */
 exports.sendSyllabusReminders = onCall({
     secrets: [AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY]
@@ -279,6 +261,7 @@ exports.sendSyllabusReminders = onCall({
         ? adminData.email.trim().toLowerCase()
         : ""
     const adminName = formatDisplayName(adminData.nameFirst, adminData.nameLast)
+    const isDeveloperCaller = adminData.activeDeveloper === true
 
     if (!adminEmail) {
         throw new HttpsError(
@@ -289,41 +272,48 @@ exports.sendSyllabusReminders = onCall({
 
     // 2. Validate payload (rejecting duplicate professorKeys in the same batch).
     const {
-        items,
+        professorKeys,
+        collectionGroup,
         assignedRespondentKeys,
-        expiresDate,
-        deadline,
         customNote
     } = validateReminderPayload(request.data)
 
-    // 3. Batch-read assigned respondent user documents once.
-    const {
-        validRespondentKeys,
-        assignedRespondents
-    } = await loadAssignedRespondents(assignedRespondentKeys)
+    // 3. Read active semester key from Firebase Remote Config.
+    const currentSemesterKey = await getCurrentSemesterKey()
+    if (!currentSemesterKey) {
+        throw new HttpsError(
+            "failed-precondition",
+            "Remote Config parameter currentSemesterKey is not configured."
+        )
+    }
 
-    // 4. Create a standalone ticket and send each professor's reminder independently.
+    // 4. Load developer respondents and authoritative pending offerings.
+    const [
+        { validRespondentKeys, assignedRespondents },
+        offeringsByProfessor
+    ] = await Promise.all([
+        loadAssignedRespondents(assignedRespondentKeys),
+        loadPendingOfferingsByProfessor(currentSemesterKey, collectionGroup, new Set(professorKeys))
+    ])
+
+    // 5. Create a standalone ticket and send each professor's reminder independently.
     const results = []
-    const expiresAtTimestamp = Timestamp.fromDate(expiresDate)
 
-    for (const item of items) {
+    for (const professorKey of professorKeys) {
         let ticketKey = null
-        let professorName = item.professorKey
+        let professorName = professorKey
         let professorEmail = ""
-        let type = item.isFollowUp ? "FOLLOW-UP" : "INITIAL"
 
         try {
-            // 4a. Validate the professor doc and email before creating a ticket doc.
-            const professorRef = db.collection("users").doc(item.professorKey)
+            const professorRef = db.collection("users").doc(professorKey)
             const professorSnap = await professorRef.get()
 
             if (!professorSnap.exists) {
                 results.push(errorResult(
-                    item.professorKey,
+                    professorKey,
                     "",
                     null,
-                    type,
-                    `Professor user document "${item.professorKey}" was not found`
+                    `Professor user document "${professorKey}" was not found`
                 ))
                 continue
             }
@@ -336,22 +326,36 @@ exports.sendSyllabusReminders = onCall({
 
             if (!professorEmail) {
                 results.push(errorResult(
-                    professorName || item.professorKey,
+                    professorName || professorKey,
                     "",
                     null,
-                    type,
-                    `Professor user document "${item.professorKey}" has no valid email address`
+                    `Professor user document "${professorKey}" has no valid email address`
                 ))
                 continue
             }
 
-            // 4b. Auto-detect follow-up header from users.lastRemindedAt unless explicitly set.
-            const isFollowUp = item.isFollowUp !== undefined
-                ? item.isFollowUp
-                : Boolean(professorData.lastRemindedAt)
-            type = isFollowUp ? "FOLLOW-UP" : "INITIAL"
+            // Hard safeguard: developer accounts may only email other developers.
+            if (isDeveloperCaller && professorData.activeDeveloper !== true) {
+                results.push(errorResult(
+                    professorName || professorKey,
+                    professorEmail,
+                    null,
+                    "Developer accounts can only send reminders to other developers."
+                ))
+                continue
+            }
 
-            // 4c. Create a standalone ticket document (lastRemindedAt lives on users/{professorKey}).
+            const offerings = offeringsByProfessor.get(professorKey) || []
+            if (offerings.length === 0) {
+                results.push(errorResult(
+                    professorName || professorKey,
+                    professorEmail,
+                    null,
+                    "No pending offerings found for this professor in the selected collection period."
+                ))
+                continue
+            }
+
             const ticketRef = db.collection("email-tickets").doc()
             ticketKey = ticketRef.id
 
@@ -359,25 +363,19 @@ exports.sendSyllabusReminders = onCall({
                 assignedRespondentKeys: validRespondentKeys,
                 createdAt: Timestamp.now(),
                 createdBy: adminDoc.id,
-                expiresAt: expiresAtTimestamp,
-                professorKey: item.professorKey
+                professorKey,
+                semesterKey: currentSemesterKey
             })
 
-            // 4d. Render the single syllabusReminder template (header varies by isFollowUp).
             const replyAddress = `${ticketKey}${REPLY_DOMAIN}`
-            const resolvedCustomNote = item.customNote !== undefined
-                ? item.customNote
-                : customNote
-
             const { subject, text, html } = renderTemplate("syllabusReminder", {
                 professorName,
                 senderName: adminName,
-                offerings: item.offerings,
+                offerings,
                 appUrl: APP_URL,
-                customNote: resolvedCustomNote
+                customNote
             })
 
-            // 4e. Compose raw MIME, hash deterministic messageKey, archive, and record PENDING.
             const messageId = `<${randomUUID()}${REPLY_DOMAIN}>`
             const rawEmailBuffer = composeRawEmail({
                 from: SYSTEM_FROM_ADDRESS,
@@ -401,7 +399,6 @@ exports.sendSyllabusReminders = onCall({
                 status: "PENDING"
             })
 
-            // 4f. Deliver the full reminder email ONLY to the professor.
             const delivery = await broadcastTicketEmail({
                 ticketKey,
                 messageKey,
@@ -411,7 +408,6 @@ exports.sendSyllabusReminders = onCall({
                 ...awsConfig
             })
 
-            // 4g. Record lastRemindedAt on users/{professorKey} only after a successful send.
             if (delivery.status === "SUCCESS") {
                 await professorRef.update({
                     lastRemindedAt: FieldValue.serverTimestamp()
@@ -422,26 +418,24 @@ exports.sendSyllabusReminders = onCall({
                 professorName: professorName || professorEmail,
                 professorEmail,
                 ticketKey,
-                type,
                 status: delivery.status,
                 error: delivery.status === "ERROR" ? "Failed to deliver email" : null
             })
         } catch (error) {
             console.error(
-                `Failed to create ticket or send reminder for professor "${item.professorKey}":`,
+                `Failed to create ticket or send reminder for professor "${professorKey}":`,
                 error
             )
             results.push(errorResult(
-                professorName || item.professorKey,
+                professorName || professorKey,
                 professorEmail,
                 ticketKey,
-                type,
                 error?.message || "Unexpected error while processing ticket"
             ))
         }
     }
 
-    // 5. Send one non-ticket batch summary email to the admin and assigned respondents.
+    // 6. Send one non-ticket batch summary email to the admin and developer respondents.
     const summaryRecipients = [
         ...new Set(
             [
@@ -466,8 +460,5 @@ exports.sendSyllabusReminders = onCall({
         ...awsConfig
     })
 
-    return {
-        results,
-        notification
-    }
+    return { results, notification }
 })
