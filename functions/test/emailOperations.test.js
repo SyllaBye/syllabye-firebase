@@ -193,44 +193,48 @@ test("escapeHtml and textToHtmlParagraphs escape HTML safely", () => {
     assert.strictEqual(textToHtmlParagraphs("   "), "")
 })
 
-test("syllabusReminder varies only header/subject on isFollowUp, includes dynamic fields, and escapes customNote", () => {
+test("syllabusReminder renders unified minimal HTML and plain-text fallback with SyllaBye branding, aligned offerings, and escaped customNote", () => {
     const payload = {
-        professorName: "Dr. Jane <Doe>",
-        offerings: ["CPSC 24500-001", "MATH 11500-002 <Honors>"],
+        professorName: "Jane <Doe>",
+        senderName: "Alex Admin",
+        offerings: [
+            "CS 101-01: Intro to CS",
+            "CPSC 24500-001: Object-Oriented Programming"
+        ],
         deadline: "May 1, 2027",
-        replyAddress: "ticket123@reply.syllabye.org",
         appUrl: "https://syllabye.org",
-        customNote: "Please upload PDF.\n<script>alert('xss')</script>"
+        customNote: "Please include the grading scale.\n<script>alert('xss')</script>"
     }
 
-    const initial = templates.renderTemplate("syllabusReminder", { ...payload, isFollowUp: false })
-    const followUp = templates.renderTemplate("syllabusReminder", { ...payload, isFollowUp: true })
+    const rendered = templates.renderTemplate("syllabusReminder", payload)
 
-    assert.ok(initial.subject.startsWith("Action Needed:"))
-    assert.ok(followUp.subject.startsWith("Follow-Up Reminder:"))
-    assert.strictEqual(initial.text, followUp.text)
-    assert.ok(initial.html.includes("Syllabus Submission Request"))
-    assert.ok(followUp.html.includes("Follow-Up Reminder"))
+    assert.strictEqual(rendered.subject, "Action Required: Submit Your Syllabi")
+    assert.ok(rendered.text.includes("Hello Jane <Doe>,"))
+    assert.ok(rendered.text.includes("SyllaBye"))
+    assert.ok(rendered.text.includes("Submission deadline: May 1, 2027"))
+    assert.ok(rendered.text.includes("• CS 101-01:     Intro to CS"))
+    assert.ok(rendered.text.includes("• CPSC 24500-001: Object-Oriented Programming"))
+    assert.ok(rendered.text.includes("Please include the grading scale."))
+    assert.ok(!rendered.text.includes("Note from sender"))
+    assert.ok(rendered.text.includes("https://syllabye.org"))
+    assert.ok(rendered.text.includes("Lewis University students"))
+    assert.ok(rendered.text.includes("Alex Admin\nand the SyllaBye team"))
 
-    for (const rendered of [initial, followUp]) {
-        assert.ok(rendered.subject.includes("May 1, 2027"))
-        assert.ok(rendered.text.includes("CPSC 24500-001"))
-        assert.ok(rendered.text.includes("ticket123@reply.syllabye.org"))
-        assert.ok(rendered.text.includes("https://syllabye.org"))
-        assert.ok(rendered.text.includes("Please upload PDF."))
+    assert.ok(rendered.html.includes("<strong>Submission deadline:</strong> May 1, 2027"))
+    assert.ok(rendered.html.includes("<strong>Course offerings still needed:</strong>"))
+    assert.ok(rendered.html.includes("<td>•</td>") || rendered.html.includes(">•</td>"))
+    assert.ok(rendered.html.includes("href=\"https://syllabye.org\""))
+    assert.ok(rendered.html.includes("Jane &lt;Doe&gt;"))
+    assert.ok(!rendered.html.includes("<script>"))
+    assert.ok(rendered.html.includes("&lt;script&gt;alert(&#39;xss&#39;)&lt;/script&gt;"))
 
-        assert.ok(rendered.html.includes("Dr. Jane &lt;Doe&gt;"))
-        assert.ok(rendered.html.includes("MATH 11500-002 &lt;Honors&gt;"))
-        assert.ok(rendered.html.includes("May 1, 2027"))
-        assert.ok(rendered.html.includes("https://syllabye.org"))
-        assert.ok(rendered.html.includes("ticket123@reply.syllabye.org"))
-        assert.ok(!rendered.html.includes("<script>"))
-        assert.ok(rendered.html.includes("&lt;script&gt;alert(&#39;xss&#39;)&lt;/script&gt;"))
-    }
+    const noteIndex = rendered.text.indexOf("Please include the grading scale.")
+    const offeringsIndex = rendered.text.indexOf("Object-Oriented Programming")
+    const uploadIndex = rendered.text.indexOf("You can upload your syllabi at")
+    assert.ok(offeringsIndex < noteIndex && noteIndex < uploadIndex)
 
-    // Unsafe appUrl scheme must not be rendered as an href link.
     const unsafe = templates.syllabusReminder({ ...payload, appUrl: "javascript:alert(1)" })
-    assert.ok(!unsafe.html.includes(`href="javascript:`))
+    assert.ok(!unsafe.html.includes("href=\"javascript:"))
 })
 
 test("reminderBatchSummary renders sender, respondents, mixed types, and succeeded/failed professors", () => {

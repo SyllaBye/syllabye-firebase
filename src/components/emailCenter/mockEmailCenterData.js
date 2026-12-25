@@ -28,7 +28,11 @@ export const MOCK_PROFESSORS = [
         notUploadedCount: 2,
         rejectedCount: 1,
         lastRemindedAt: null,
-        offerings: ["CPSC 24500-001", "CPSC 34000-002", "CPSC 49200-001"],
+        offerings: [
+            "CPSC 24500-001: Object-Oriented Programming",
+            "CPSC 34000-002: Algorithms and Data Structures",
+            "CPSC 49200-001: Software Engineering Capstone",
+        ],
     },
     {
         id: "prof-nair",
@@ -39,7 +43,7 @@ export const MOCK_PROFESSORS = [
         notUploadedCount: 1,
         rejectedCount: 0,
         lastRemindedAt: daysAgoIso(1),
-        offerings: ["MATH 20900-003"],
+        offerings: ["MATH 20900-003: Discrete Mathematics"],
     },
     {
         id: "prof-vance",
@@ -50,7 +54,11 @@ export const MOCK_PROFESSORS = [
         notUploadedCount: 3,
         rejectedCount: 0,
         lastRemindedAt: daysAgoIso(9),
-        offerings: ["CPSC 52500-001", "DATA 55100-002", "CPSC 60500-001"],
+        offerings: [
+            "CPSC 52500-001: Software Engineering",
+            "DATA 55100-002: Data Visualization",
+            "CPSC 60500-001: Distributed Systems",
+        ],
     },
     {
         id: "prof-patel",
@@ -61,7 +69,10 @@ export const MOCK_PROFESSORS = [
         notUploadedCount: 0,
         rejectedCount: 2,
         lastRemindedAt: daysAgoIso(2),
-        offerings: ["MATH 30500-001", "MATH 30500-002"],
+        offerings: [
+            "MATH 30500-001: Linear Algebra",
+            "MATH 30500-002: Linear Algebra",
+        ],
     },
     {
         id: "prof-brooks",
@@ -72,7 +83,10 @@ export const MOCK_PROFESSORS = [
         notUploadedCount: 2,
         rejectedCount: 0,
         lastRemindedAt: null,
-        offerings: ["SOCI 29000-005", "SOCI 10000-001"],
+        offerings: [
+            "SOCI 29000-005: Cultural Diversity",
+            "SOCI 10000-001: Principles of Sociology",
+        ],
     },
     {
         id: "prof-ortiz",
@@ -83,7 +97,10 @@ export const MOCK_PROFESSORS = [
         notUploadedCount: 1,
         rejectedCount: 1,
         lastRemindedAt: daysAgoIso(14),
-        offerings: ["CPSC 61200-001", "CPSC 66500-001"],
+        offerings: [
+            "CPSC 61200-001: Cyber Security Management",
+            "CPSC 66500-001: Cloud Computing",
+        ],
     },
     {
         id: "prof-kim",
@@ -94,6 +111,9 @@ export const MOCK_PROFESSORS = [
         notUploadedCount: 2,
         rejectedCount: 0,
         lastRemindedAt: null,
-        offerings: ["CPSC 22000-001", "CPSC 28100-002"],
+        offerings: [
+            "CPSC 22000-001: Computer Organization",
+            "CPSC 28100-002: Web and Distributed Programming",
+        ],
     },
 ];

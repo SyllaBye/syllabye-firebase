@@ -6,6 +6,7 @@ import BatchSettingsSidebar from "@/components/emailCenter/BatchSettingsSidebar"
 import EmailCenterFilters, {
     NEVER_REMINDED_SLIDER_VALUE,
 } from "@/components/emailCenter/EmailCenterFilters";
+import EmailPreviewDialog from "@/components/emailCenter/EmailPreviewDialog";
 import ProfessorTransferList from "@/components/emailCenter/ProfessorTransferList";
 import { COLLECTION_PERIODS, MOCK_PROFESSORS } from "@/components/emailCenter/mockEmailCenterData";
 
@@ -71,6 +72,7 @@ function EmailCenter() {
     const [highlightedSelectedIds, setHighlightedSelectedIds] = useState([]);   // Checked rows in the right (Selected) panel.
     const [selectedDeveloperIds, setSelectedDeveloperIds] = useState([]);       // Developer user IDs added to Reply Recipients.
     const [customNote, setCustomNote] = useState("");                           // Optional plain-text note appended to reminder emails.
+    const [isPreviewOpen, setIsPreviewOpen] = useState(false);                  // Controls template preview modal visibility.
 
 
     // --------------------------------------------------
@@ -242,10 +244,17 @@ function EmailCenter() {
                     )}
                     customNote={customNote}
                     onCustomNoteChange={setCustomNote}
-                    onOpenPreview={() => {}}
+                    onOpenPreview={() => setIsPreviewOpen(true)}
                     onOpenConfirm={() => {}}
                 />
             </div>
+
+            <EmailPreviewDialog
+                open={isPreviewOpen}
+                onOpenChange={setIsPreviewOpen}
+                expirationLabel={activePeriod.expirationLabel}
+                customNote={customNote}
+            />
         </div>
     );
 }

@@ -1,4 +1,4 @@
-import { Eye, Send } from "lucide-react";
+import { Eye, Info, Send } from "lucide-react";
 
 import { Button } from "@/shadcn/ui/button";
 import {
@@ -10,8 +10,13 @@ import {
     CardTitle,
 } from "@/shadcn/ui/card";
 import { Label } from "@/shadcn/ui/label";
-import { Separator } from "@/shadcn/ui/separator";
 import { Textarea } from "@/shadcn/ui/textarea";
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipProvider,
+    TooltipTrigger,
+} from "@/shadcn/ui/tooltip";
 
 import ReplyRecipientsPicker from "@/components/emailCenter/ReplyRecipientsPicker";
 
@@ -24,15 +29,15 @@ const MAX_CUSTOM_NOTE_LENGTH = 1000;
  * Sticky right-hand sidebar for configuring and sending a batch of syllabus reminders.
  *
  * @param {object} props
- * @param {string} props.expirationLabel - Read-only expiration date label for the active period.
+ * @param {string} props.expirationLabel - Expiration date label for the active collection period.
  * @param {Array<object>} props.selectedProfessors - Professors currently queued in the Selected panel.
  * @param {string[]} props.selectedDeveloperIds - Developer UIDs added as reply recipients.
  * @param {(id: string) => void} props.onAddDeveloper - Adds a developer UID to reply recipients.
  * @param {(id: string) => void} props.onRemoveDeveloper - Removes a developer UID from reply recipients.
  * @param {string} props.customNote - Optional plain-text note appended to each reminder email.
  * @param {(value: string) => void} props.onCustomNoteChange - Updates the custom note value.
- * @param {() => void} props.onOpenPreview - Opens the email template preview dialog (Stage 5A).
- * @param {() => void} props.onOpenConfirm - Opens the send confirmation dialog (Stage 5B).
+ * @param {() => void} props.onOpenPreview - Opens the email preview dialog.
+ * @param {() => void} props.onOpenConfirm - Opens the send confirmation dialog.
  */
 export default function BatchSettingsSidebar({
     expirationLabel,
@@ -45,9 +50,15 @@ export default function BatchSettingsSidebar({
     onOpenPreview,
     onOpenConfirm,
 }) {
-    // Split selected professors into first-time vs follow-up based on lastRemindedAt
+    // Split selected professors into first-time vs follow-up based on lastRemindedAt.
     const firstTimeCount = selectedProfessors.filter((prof) => !prof.lastRemindedAt).length;
     const followUpCount = selectedProfessors.length - firstTimeCount;
+    const isMultiRecipient = selectedProfessors.length > 1;
+    const noteLabel = selectedProfessors.length === 1
+        ? `Note for ${selectedProfessors[0].nameLast}, ${selectedProfessors[0].nameFirst}`
+        : isMultiRecipient
+            ? `Note for all ${selectedProfessors.length} emails`
+            : "Custom Note";
 
     return (
         <Card className="overflow-hidden py-0 rounded-none shadow-none md:rounded-xl lg:sticky lg:top-18">
@@ -55,14 +66,34 @@ export default function BatchSettingsSidebar({
                 <CardTitle className="text-base">
                     Batch Reminder Settings
                 </CardTitle>
-                <CardDescription>
-                    Expires {expirationLabel} (read-only)
+                <CardDescription className="flex items-center gap-1">
+                    <span>Expires {expirationLabel}</span>
+                    <TooltipProvider>
+                        <Tooltip>
+                            <TooltipTrigger
+                                render={
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon-xs"
+                                        className="size-4"
+                                        aria-label="About expiration date"
+                                    />
+                                }
+                            >
+                                <Info className="h-3.5 w-3.5 text-muted-foreground" />
+                            </TooltipTrigger>
+                            <TooltipContent>
+                                This is the latest date at which submissions for the given syllabus collection period will be supported.
+                            </TooltipContent>
+                        </Tooltip>
+                    </TooltipProvider>
                 </CardDescription>
             </CardHeader>
 
-            <CardContent className="space-y-4 py-4">
-                {/* Recipient Breakdown + Template Preview Trigger */}
-                <div className="space-y-2">
+            <CardContent className="space-y-3 py-4">
+                {/* Recipient Breakdown + Email Preview Trigger */}
+                <div className="space-y-2 rounded-lg border bg-muted/30 p-3">
                     <div className="flex items-center justify-between gap-2">
                         <span className="text-sm font-medium">
                             Recipients ({selectedProfessors.length})
@@ -76,29 +107,21 @@ export default function BatchSettingsSidebar({
                             onClick={onOpenPreview}
                         >
                             <Eye className="h-3.5 w-3.5" />
-                            Preview Templates
+                            Preview Email
                         </Button>
                     </div>
 
-                    {selectedProfessors.length === 0 ? (
-                        <p className="text-xs text-muted-foreground">
-                            Move professors to Selected to prepare a batch.
-                        </p>
-                    ) : (
-                        <div className="grid grid-cols-2 gap-2 rounded-lg border bg-muted/30 px-3 py-2 text-xs">
-                            <div>
-                                <span className="text-muted-foreground">First-time: </span>
-                                <span className="font-medium text-foreground">{firstTimeCount}</span>
-                            </div>
-                            <div>
-                                <span className="text-muted-foreground">Follow-up: </span>
-                                <span className="font-medium text-foreground">{followUpCount}</span>
-                            </div>
+                    <div className="grid grid-cols-2 gap-2 rounded-lg border bg-background px-3 py-2 text-xs">
+                        <div>
+                            <span className="text-muted-foreground">First-time: </span>
+                            <span className="font-medium text-foreground">{firstTimeCount}</span>
                         </div>
-                    )}
+                        <div>
+                            <span className="text-muted-foreground">Follow-up: </span>
+                            <span className="font-medium text-foreground">{followUpCount}</span>
+                        </div>
+                    </div>
                 </div>
-
-                <Separator />
 
                 {/* Reply Recipients */}
                 <div className="rounded-lg border bg-muted/30 p-3">
@@ -109,13 +132,14 @@ export default function BatchSettingsSidebar({
                     />
                 </div>
 
-                <Separator />
-
                 {/* Optional Plain-Text Note */}
-                <div className="space-y-2">
+                <div className="space-y-2 rounded-lg border bg-muted/30 p-3">
                     <div className="flex items-center justify-between gap-2">
-                        <Label htmlFor="batch-custom-note" className="text-sm font-medium">
-                            Custom Note
+                        <Label
+                            htmlFor="batch-custom-note"
+                            className={`text-sm font-medium ${isMultiRecipient ? "text-amber-700 dark:text-amber-400" : ""}`}
+                        >
+                            {noteLabel}
                             <span className="font-normal text-muted-foreground">(optional)</span>
                         </Label>
                         <span
@@ -136,7 +160,7 @@ export default function BatchSettingsSidebar({
                             onCustomNoteChange(event.target.value.slice(0, MAX_CUSTOM_NOTE_LENGTH))
                         )}
                         placeholder="Add an optional plain-text note included in every reminder..."
-                        className="max-h-56 resize-none"
+                        className="max-h-56 resize-none bg-background"
                     />
                 </div>
             </CardContent>

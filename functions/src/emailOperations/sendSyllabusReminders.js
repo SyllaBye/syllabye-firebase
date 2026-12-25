@@ -371,12 +371,11 @@ exports.sendSyllabusReminders = onCall({
 
             const { subject, text, html } = renderTemplate("syllabusReminder", {
                 professorName,
+                senderName: adminName,
                 offerings: item.offerings,
                 deadline,
-                replyAddress,
                 appUrl: APP_URL,
-                customNote: resolvedCustomNote,
-                isFollowUp
+                customNote: resolvedCustomNote
             })
 
             // 4e. Compose raw MIME, hash deterministic messageKey, archive, and record PENDING.
