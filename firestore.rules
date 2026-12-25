@@ -44,6 +44,10 @@ service cloud.firestore {
       allow read: if isAuthorized();
     }
 
+    match /periods/{periodId} {
+      allow read: if isAuthorized();
+    }
+
     match /subjects/{subjectId} {
       allow read: if isAuthorized();
     }
