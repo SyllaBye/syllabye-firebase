@@ -4,6 +4,7 @@ import { Button } from "@/shadcn/ui/button";
 import { ButtonGroup } from "@/shadcn/ui/button-group";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/shadcn/ui/card";
 import { Checkbox } from "@/shadcn/ui/checkbox";
+import { Label } from "@/shadcn/ui/label";
 import { Table, TableBody, TableCell, TableRow } from "@/shadcn/ui/table";
 
 import ProfessorTransferRow from "./ProfessorTransferRow";
@@ -35,7 +36,7 @@ function TransferPanel({
         <Card size="sm" className="min-w-0 gap-0 py-0 shadow-none">
             <CardHeader className="items-center border-b bg-muted/40 py-2">
                 <CardTitle>
-                    <label className="flex cursor-pointer items-center gap-2 text-sm font-medium select-none">
+                    <Label className="flex cursor-pointer items-center gap-2 text-sm font-medium select-none">
                         <Checkbox
                             checked={allSelected}
                             indeterminate={someSelected}
@@ -43,7 +44,7 @@ function TransferPanel({
                             onCheckedChange={(nextChecked) => onToggleSelectAll(Boolean(nextChecked))}
                         />
                         <span>{title}</span>
-                    </label>
+                    </Label>
                 </CardTitle>
 
                 <CardAction className="self-center text-xs text-muted-foreground tabular-nums">

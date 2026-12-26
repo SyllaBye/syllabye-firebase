@@ -1,11 +1,16 @@
 import { useEffect, useState } from "react";
 import { fetchAndActivate, getValue } from "firebase/remote-config";
-import { ChevronDown, ChevronUp, Filter } from "lucide-react";
+import { ChevronDown, ChevronUp, Filter, XIcon } from "lucide-react";
 
 import { remoteConfig } from "@/firebase/firebase";
 import { Button } from "@/shadcn/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/shadcn/ui/collapsible";
-import { Input } from "@/shadcn/ui/input";
+import {
+    InputGroup,
+    InputGroupAddon,
+    InputGroupButton,
+    InputGroupInput,
+} from "@/shadcn/ui/input-group";
 import { Label } from "@/shadcn/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shadcn/ui/select";
 import { Slider } from "@/shadcn/ui/slider";
@@ -161,14 +166,27 @@ function EmailCenterFilters({
 
                     <div className="space-y-1 mx-1">
                         <Label htmlFor="email-center-search">Search Professor</Label>
-                        <Input
-                            id="email-center-search"
-                            type="search"
-                            value={searchQuery}
-                            onChange={(event) => onSearchChange(event.target.value)}
-                            placeholder="Search name or email..."
-                            className="h-8 bg-background"
-                        />
+                        <InputGroup className="h-8 bg-background">
+                            <InputGroupInput
+                                id="email-center-search"
+                                type="text"
+                                value={searchQuery}
+                                onChange={(event) => onSearchChange(event.target.value)}
+                                placeholder="Search name or email..."
+                            />
+                            {searchQuery && (
+                                <InputGroupAddon align="inline-end">
+                                    <InputGroupButton
+                                        variant="ghost"
+                                        size="icon-xs"
+                                        aria-label="Clear search"
+                                        onClick={() => onSearchChange("")}
+                                    >
+                                        <XIcon className="pointer-events-none" />
+                                    </InputGroupButton>
+                                </InputGroupAddon>
+                            )}
+                        </InputGroup>
                     </div>
 
                     <div className="space-y-1.5 mx-1">
