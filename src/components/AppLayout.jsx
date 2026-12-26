@@ -1,5 +1,10 @@
-import { Outlet, NavLink } from "react-router-dom";
+import { useState } from "react";
+import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { LogOut } from "lucide-react";
+
 import { useAuth } from "@/context/AuthContext";
+import { Button } from "@/shadcn/ui/button";
+import { Spinner } from "@/shadcn/ui/spinner";
 
 const pages = [
     { name: "Syllabus Storage", path: "syllabus-storage" },
@@ -8,13 +13,26 @@ const pages = [
 ];
 
 function AppLayout() {
-    const { userDoc } = useAuth();
+    const { userDoc, signOutUser } = useAuth();
+    const navigate = useNavigate();
+    const [isSigningOut, setIsSigningOut] = useState(false);
+
+    async function handleSignOut() {
+        setIsSigningOut(true);
+        try {
+            await signOutUser();
+            navigate("/", { replace: true });
+        } catch (error) {
+            console.error("Failed to sign out:", error);
+            setIsSigningOut(false);
+        }
+    }
 
     return (
         <div className="min-h-screen w-full">
-            {userDoc.data.activeAdmin === true && <header className="sticky top-0 z-50 border-b bg-background">
+            <header className="sticky top-0 z-50 border-b bg-background">
                 <nav className="flex items-center gap-2 p-3">
-                    {pages.map((page) => (
+                    {userDoc.data.activeAdmin === true && pages.map((page) => (
                         <NavLink
                             key={page.path}
                             to={`/app/${page.path}`}
@@ -29,8 +47,29 @@ function AppLayout() {
                             {page.name}
                         </NavLink>
                     ))}
+
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="ml-auto w-28"
+                        disabled={isSigningOut}
+                        onClick={handleSignOut}
+                    >
+                        {isSigningOut ? (
+                            <>
+                                <Spinner />
+                                Signing out
+                            </>
+                        ) : (
+                            <>
+                                <LogOut className="h-4 w-4" />
+                                Sign Out
+                            </>
+                        )}
+                    </Button>
                 </nav>
-            </header>}
+            </header>
 
             <main>
                 <Outlet />

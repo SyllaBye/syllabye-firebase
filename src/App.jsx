@@ -5,7 +5,7 @@ import DeveloperInformation from './pages/DeveloperInformation';
 import CompletePasswordReset from './pages/CompletePasswordReset';
 import UnauthorizedAccess from "./pages/UnauthorizedAccess";
 import {AuthProvider} from './context/AuthContext';
-import { CheckAccess } from './components/CheckAccess';
+import { CheckAccess, RedirectIfAuthenticated } from './components/CheckAccess';
 import {BrowserRouter, Routes, Route} from "react-router-dom";
 import { ThemeProvider } from "./components/ThemeContext";
 import AppMenu from './components/AppMenu';
@@ -27,7 +27,11 @@ function App() {
                 <ThemeProvider>
                     <BrowserRouter>
                         <Routes>
-                            <Route path="/" element={<Login />} />
+                            <Route path="/" element={
+                                <RedirectIfAuthenticated>
+                                    <Login />
+                                </RedirectIfAuthenticated>
+                            } />
                             <Route path="/reset-password" element={<CompletePasswordReset />} />
                             <Route path="/unauthorizedaccess" element={<UnauthorizedAccess />} />
 
@@ -40,12 +44,22 @@ function App() {
 
 
                             <Route path="/app" element={
-                                <AppLayout />
+                                <CheckAccess allowedRoles={["admin", "professor"]}>
+                                    <AppLayout />
+                                </CheckAccess>
                             }>
                                 <Route index element={<Navigate to="syllabus-storage" replace />} />
                                 <Route path="syllabus-storage" element={<SyllabusStorage />} />
-                                <Route path="professor-management" element={<ProfessorManagement />} />
-                                <Route path="email-center" element={<EmailCenter />} />
+                                <Route path="professor-management" element={
+                                    <CheckAccess allowedRoles={["admin"]}>
+                                        <ProfessorManagement />
+                                    </CheckAccess>
+                                } />
+                                <Route path="email-center" element={
+                                    <CheckAccess allowedRoles={["admin"]}>
+                                        <EmailCenter />
+                                    </CheckAccess>
+                                } />
                             </Route>
                         </Routes>
                     </BrowserRouter>

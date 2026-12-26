@@ -25,6 +25,8 @@ function SyllabusStorage() {
 
 
     useEffect(() => {
+        if (!userDoc?.id) return;
+
         setDisplayFilters(hasAdminAccess)
         setFilters({
             status: { value: null, label: null },

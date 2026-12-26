@@ -1,14 +1,41 @@
-import { Navigate } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
+import { Navigate, useLocation } from "react-router-dom";
 
+import { useAuth } from "@/context/AuthContext";
+import { Spinner } from "@/shadcn/ui/spinner";
+
+function FullPageLoading() {
+    return (
+        <div className="flex min-h-screen w-full items-center justify-center gap-2 text-sm text-muted-foreground">
+            <Spinner />
+            <span>Loading...</span>
+        </div>
+    );
+}
+
+/**
+ * Protects a route by requiring an authenticated user whose active role
+ * matches at least one entry in `allowedRoles`.
+ */
 export function CheckAccess({ children, allowedRoles }) {
-    const { userDoc, loading } = useAuth();
+    const { userDoc, loading, authError, sessionExpired } = useAuth();
+    const location = useLocation();
 
-    if (loading) return <div>Loading...</div>;
+    if (loading) return <FullPageLoading />;
 
     const { id, data } = userDoc;
+    const from = `${location.pathname}${location.search}`;
 
-    if (!id) return <Navigate to="/" replace />;
+    if (!id) {
+        if (sessionExpired) {
+            return <Navigate to="/" replace state={{ reason: "session-expired", from }} />;
+        }
+
+        if (authError) {
+            return <Navigate to="/unauthorizedaccess" replace state={{ message: authError }} />;
+        }
+
+        return <Navigate to="/" replace state={{ from }} />;
+    }
 
     const hasAccess =
         (allowedRoles.includes("admin") && data.activeAdmin) ||
@@ -16,6 +43,27 @@ export function CheckAccess({ children, allowedRoles }) {
 
     if (!hasAccess) {
         return <Navigate to="/unauthorizedaccess" replace />;
+    }
+
+    return children;
+}
+
+/**
+ * Redirects already-authenticated users away from the login screen to `/app`
+ * (or back to the `/app` route stored in `location.state.from`).
+ */
+export function RedirectIfAuthenticated({ children }) {
+    const { userDoc, loading } = useAuth();
+    const location = useLocation();
+
+    if (loading) return <FullPageLoading />;
+
+    if (userDoc.id) {
+        const target = location.state?.from;
+        const safeTarget = typeof target === "string" && target.startsWith("/app")
+            ? target
+            : "/app";
+        return <Navigate to={safeTarget} replace />;
     }
 
     return children;
