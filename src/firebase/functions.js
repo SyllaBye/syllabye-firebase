@@ -22,6 +22,9 @@ export { getOfferings } from "./functions/getOfferings";
 export const resolveCurrentUser = httpsCallable(functions, "firestoreOperations-resolveCurrentUser");
 export const previewSyllabusReminder = httpsCallable(functions, "emailOperations-previewSyllabusReminder");
 
+export const completeSyllabusMetadataReview = httpsCallable(functions, "firestoreOperations-completeSyllabusMetadataReview")
+export const scoreSyllabusOfferingMatch = httpsCallable(functions, "syllabus-scoreSyllabusOfferingMatch");
+
 // UPDATE
 export const updateOffering = httpsCallable(functions, "firestoreOperations-updateOffering");
 

@@ -54,8 +54,8 @@ function DocxViewer({
 
         selectedPage.style.zoom = pageScale
         
-        // Clicking the document changes pages except on the last page. Modify the cursor accordingly
-        selectedPage.style.cursor = currentPageIndex < pages.length - 1 ? "pointer" : "default"
+        // If we allow clicking the document, clicking the document changes pages except on the last page. Modify the cursor accordingly
+        selectedPage.style.cursor = (onClick && (currentPageIndex < pages.length - 1)) ? "pointer" : "default"
         
         // Reveal the document only after scaling is complete.
         containerRef.current.style.visibility = "visible"
