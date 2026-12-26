@@ -44,6 +44,10 @@ service cloud.firestore {
       allow read: if isAuthorized();
     }
 
+    match /periods/{periodId} {
+      allow read: if isAuthorized();
+    }
+
     match /subjects/{subjectId} {
       allow read: if isAuthorized();
     }
@@ -62,6 +66,10 @@ service cloud.firestore {
 
     match /users/{userId} {
       allow read: if isAuthorized();
+    }
+
+    match /email-tickets/{ticketId} {
+      allow read: if isAdmin();
     }
   }
 }

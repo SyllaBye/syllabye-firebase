@@ -207,6 +207,20 @@
           "order": "ASCENDING"
         }
       ]
+    },
+    {
+      "collectionGroup": "email-tickets",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "semesterKey",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
     }
   ],
   "fieldOverrides": []

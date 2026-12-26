@@ -144,7 +144,7 @@ function ViewSyllabusDialog({ offering, onClose }) {
                 </div>
 
                 {!error && (syllabus || (loading && !syllabus)) && (
-                    <DialogFooter className="relative flex-row items-center justify-between h-10 p-3">
+                    <DialogFooter className="relative flex-row items-center justify-between h-14 p-3">
                         <div className="flex flex-1 justify-start">
                             <Button variant="outline" disabled={pageCount===0} onClick={handleDownload}>
                                 <Download data-icon="inline-start" />

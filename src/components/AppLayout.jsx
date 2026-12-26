@@ -4,6 +4,7 @@ import { useAuth } from "@/context/AuthContext";
 const pages = [
     { name: "Syllabus Storage", path: "syllabus-storage" },
     { name: "Professor Management", path: "professor-management" },
+    { name: "Email Center", path: "email-center" },
 ];
 
 function AppLayout() {

@@ -9,7 +9,7 @@ import { Input } from "@/shadcn/ui/input";
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/shadcn/ui/dialog";
 
-import SelectProfessor from "@/components/selectors/SelectProfessor";
+import SelectUser from "@/components/selectors/SelectUser";
 import OfferingStatusBadge from "@/components/OfferingStatusBadge";
 
 import { updateOffering, deleteOffering } from "@/firebase/functions";
@@ -75,7 +75,7 @@ function EditOfferingDialog({ offering, onClose }) {
             + offering.fields.sectionCodeKey;
 
         return (
-            <DialogContent className="min-w-0 sm:max-w-lg" showCloseButton={false}>
+            <DialogContent className="min-w-0 sm:max-w-lg" showCloseButton={!isSubmitting}>
                 <DialogHeader>
                     <DialogTitle>Delete Offering</DialogTitle>
                 </DialogHeader>
@@ -103,7 +103,7 @@ function EditOfferingDialog({ offering, onClose }) {
                     </div>
                 </div>
 
-                <DialogFooter className="flex-row justify-end gap-2">
+                <DialogFooter className="flex-row items-center justify-end gap-2 h-14 p-3">
                     <Button
                         variant="outline"
                         disabled={isSubmitting}
@@ -168,7 +168,7 @@ function EditOfferingDialog({ offering, onClose }) {
                         <div className="flex h-16 items-center gap-3 rounded-md border p-3">
                             <div className="min-w-0 flex-1">
                                 <div className={isEditingProfessor ? "w-full" : "hidden"}>
-                                    <SelectProfessor
+                                    <SelectUser
                                         className={"h-full w-full"}
                                         value={selectedProfessorKey}
                                         onValueChange={(res) => {
@@ -177,6 +177,7 @@ function EditOfferingDialog({ offering, onClose }) {
                                             setTimeout(() => setIsEditingProfessor(false), 70);
                                         }}
                                         selectionMode="optional"
+                                        activeProfessor={true}
                                     />
                                 </div>
 
@@ -270,7 +271,7 @@ function EditOfferingDialog({ offering, onClose }) {
                     </div>
                 </div>
 
-                <DialogFooter className="flex-row items-center justify-between sm:justify-between">
+                <DialogFooter className="flex-row items-center justify-between sm:justify-between h-14 p-3">
                     <Button
                         variant="ghost"
                         disabled={isSubmitting}

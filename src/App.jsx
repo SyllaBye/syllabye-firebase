@@ -15,6 +15,7 @@ import AppLayout from './components/AppLayout';
 
 import SyllabusStorage from './pages/SyllabusStorage';
 import ProfessorManagement from './pages/ProfessorManagement';
+import EmailCenter from './pages/EmailCenter';
 
 
 function App() {
@@ -44,6 +45,7 @@ function App() {
                                 <Route index element={<Navigate to="syllabus-storage" replace />} />
                                 <Route path="syllabus-storage" element={<SyllabusStorage />} />
                                 <Route path="professor-management" element={<ProfessorManagement />} />
+                                <Route path="email-center" element={<EmailCenter />} />
                             </Route>
                         </Routes>
                     </BrowserRouter>

@@ -3,6 +3,7 @@ import { getAuth, GoogleAuthProvider } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
 import { getFunctions } from "firebase/functions";
+import { getRemoteConfig } from "firebase/remote-config";
 
 const firebaseConfig = {
     apiKey: "AIzaSyDZW0cWkqHJS6s7y_rLcVXXvYyJbS97V2o",
@@ -26,5 +27,11 @@ const provider = new GoogleAuthProvider();
 const db = getFirestore(app);
 const storage = getStorage(app);
 const functions = getFunctions(app);
+const remoteConfig = getRemoteConfig(app);
+remoteConfig.settings.minimumFetchIntervalMillis = import.meta.env.DEV ? 0 : 3_600_000;
+remoteConfig.defaultConfig = {
+    currentSemesterKey: "",
+    currentCollectionGroup: "",
+};
 
-export { auth, provider, db, storage, functions };
+export { auth, provider, db, storage, functions, remoteConfig };
