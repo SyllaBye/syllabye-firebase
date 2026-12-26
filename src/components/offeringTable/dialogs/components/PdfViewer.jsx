@@ -125,7 +125,7 @@ function PdfViewer({
                     {numPages > 0 && pageDimensions && (
                         <div className="flex items-center justify-center">
                             <div 
-                                className={`shadow-md ${currentPageIndex < numPages - 1 ? "cursor-pointer" : ""}`} 
+                                className={`shadow-md ${(onClick && (currentPageIndex < numPages - 1)) ? "cursor-pointer" : ""}`} 
                                 onClick={onClick}
                             >
                                 <Page

@@ -30,24 +30,16 @@ exports.createSyllabusMetadata = onCall(async (request) => {
     }
 
 
-    // Create metadata and update offering status
-    const batch = db.batch();
-
+    // Create metadata
     const metadataRef = db.collection("syllabi-metadata").doc(syllabusMetadataUUID);
-    const offeringRef = db.collection("offerings").doc(offeringKey);
 
-    batch.set(metadataRef, {
+    await metadataRef.set({
         offeringKey: offeringKey,
         uploadedBy: "TODO: Feature not implemented",
         uploadedAt: FieldValue.serverTimestamp(),
-        version: -1
+        version: -1,
+        matchingReviewCompleted: false
     });
-
-    batch.update(offeringRef, {
-        statusKey: "PENDING_APPROVAL"
-    });
-
-    await batch.commit();
 
     return { success: true };
 });

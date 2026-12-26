@@ -1,4 +1,5 @@
 // Functions below are public cloud functions 
+exports.completeSyllabusMetadataReview = require("./completeSyllabusMetadataReview").completeSyllabusMetadataReview;
 exports.resolveCurrentUser = require("./resolveCurrentUser").resolveCurrentUser;
 
 // Update
