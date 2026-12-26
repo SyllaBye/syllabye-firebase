@@ -50,7 +50,8 @@ export function CheckAccess({ children, allowedRoles }) {
 
 /**
  * Redirects already-authenticated users away from the login screen to `/app`
- * (or back to the `/app` route stored in `location.state.from`).
+ * (or back to the `/app` route stored in `location.state.from`), unless an
+ * explicit `?email=` parameter targets a different account than the active user.
  */
 export function RedirectIfAuthenticated({ children }) {
     const { userDoc, loading } = useAuth();
@@ -59,6 +60,14 @@ export function RedirectIfAuthenticated({ children }) {
     if (loading) return <FullPageLoading />;
 
     if (userDoc.id) {
+        const requestedEmail = (new URLSearchParams(location.search).get("email") || "").trim().toLowerCase();
+        const activeEmail = (userDoc.data?.email || "").trim().toLowerCase();
+
+        // Allow a signed-in user opening someone else's ?email= reminder link to switch accounts.
+        if (requestedEmail && activeEmail && requestedEmail !== activeEmail) {
+            return children;
+        }
+
         const target = location.state?.from;
         const safeTarget = typeof target === "string" && target.startsWith("/app")
             ? target

@@ -1,37 +1,33 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { signOut } from "firebase/auth";
-import { AlertCircle, AlertTriangle, Lock, Mail } from "lucide-react";
+import { AlertCircle, AlertTriangle, Lock } from "lucide-react";
 
 import { auth } from "@/firebase/firebase";
 import { signInWithGoogle } from "@/firebase/auth";
 import { Alert, AlertDescription, AlertTitle } from "@/shadcn/ui/alert";
 import { Button } from "@/shadcn/ui/button";
-import { CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/shadcn/ui/card";
-import { Field, FieldDescription, FieldLabel, FieldSeparator } from "@/shadcn/ui/field";
+import { CardContent, CardDescription, CardHeader, CardTitle } from "@/shadcn/ui/card";
+import { Field, FieldLabel } from "@/shadcn/ui/field";
 import { Input } from "@/shadcn/ui/input";
 import { Item, ItemActions, ItemContent, ItemMedia, ItemTitle } from "@/shadcn/ui/item";
+import { Separator } from "@/shadcn/ui/separator";
 import { Spinner } from "@/shadcn/ui/spinner";
-import { ToggleGroup, ToggleGroupItem } from "@/shadcn/ui/toggle-group";
 
 import { GoogleIcon } from "@/components/BrandMarks";
-import EmailLinkTab from "./tabs/EmailLinkTab";
-import PasswordTab from "./tabs/PasswordTab";
 
 /**
- * Primary sign-in view rendered inside the Login card shell. Displays optional
- * session-expiry feedback, Google OAuth sign-in, locked/editable university
- * email controls, and segmented tabs for email sign-in links or passwords.
+ * Primary passwordless sign-in view rendered inside AuthCardShell. Displays
+ * optional session-expiry feedback, Google OAuth sign-in, locked/editable email
+ * controls, and the one-time email sign-in link action.
  *
  * @param {object} props
- * @param {string} props.email - Current free-text university email value.
+ * @param {string} props.email - Current free-text email value.
  * @param {string} props.lockedEmail - Pre-filled email locked from `?email=`, or empty when unlocked.
  * @param {boolean} props.showExpiredBanner - Whether to show the inline session-expired alert.
  * @param {(nextEmail: string) => void} props.onEmailChange - Updates the editable email field.
  * @param {() => void} props.onUnlockEmail - Clears the locked email so the user can enter a different address.
  * @param {() => void} props.onEmailLinkSent - Transitions the Login shell to EmailSentView.
- * @param {() => void} props.onForgotPassword - Transitions the Login shell to ResetPasswordView.
- * @param {() => void} props.onSetUpPassword - Transitions the Login shell to SetUpPasswordView.
  */
 export default function SignInView({
     email,
@@ -40,21 +36,20 @@ export default function SignInView({
     onEmailChange,
     onUnlockEmail,
     onEmailLinkSent,
-    onForgotPassword,
-    onSetUpPassword,
 }) {
     const navigate = useNavigate();
-    const [activeTab, setActiveTab] = useState("email-link"); // "email-link" | "password"
     const [isGoogleLoading, setIsGoogleLoading] = useState(false);
     const [googleAuthError, setGoogleAuthError] = useState(null);
-    const [linkStatus, setLinkStatus] = useState("idle");
+    const [linkStatus, setLinkStatus] = useState("idle"); // "idle" | "sending" | "error"
     const [linkError, setLinkError] = useState(null);
+
+    const effectiveEmail = (lockedEmail || email).trim();
 
     async function handleGoogleSignIn() {
         setGoogleAuthError(null);
         setIsGoogleLoading(true);
         try {
-            const oauthCredential = await signInWithGoogle(lockedEmail || email);
+            const oauthCredential = await signInWithGoogle(effectiveEmail);
             const signedInEmail = oauthCredential.user.email?.trim().toLowerCase() || "";
 
             // Enforce the reminder link's intended email before entering /app so faculty
@@ -79,7 +74,7 @@ export default function SignInView({
     }
 
     function handleSendEmailLink() {
-        setLinkError("Email sign-in links will be enabled once wired.");
+        setLinkError("Email sign-in links will be enabled in Stage 3B.");
         setLinkStatus("error");
     }
 
@@ -104,71 +99,63 @@ export default function SignInView({
                 </div>
             </CardHeader>
 
-            <CardContent className="space-y-4">
+            <CardContent className="flex flex-col gap-4">
                 {/* Google SSO (recommended primary path) */}
-                <div className="space-y-1.5">
-                    <Button
-                        type="button"
-                        variant="outline"
-                        className="h-10 w-full"
-                        disabled={isGoogleLoading}
-                        onClick={handleGoogleSignIn}
-                    >
-                        {isGoogleLoading ? <Spinner /> : <GoogleIcon />}
-                        <span>{isGoogleLoading ? "Signing in..." : "Continue with Google"}</span>
-                    </Button>
-                    {lockedEmail && (
-                        <p className="text-center text-xs text-muted-foreground">
-                            Recommended · Use {lockedEmail} when choosing your Google account.
-                        </p>
-                    )}
-                </div>
+                <Button
+                    type="button"
+                    variant="outline"
+                    className="h-10 w-full"
+                    disabled={isGoogleLoading}
+                    onClick={handleGoogleSignIn}
+                >
+                    {isGoogleLoading ? <Spinner /> : <GoogleIcon />}
+                    <span>{isGoogleLoading ? "Signing in..." : "Continue with Google"}</span>
+                </Button>
 
                 {googleAuthError && (
                     <Alert variant="destructive" className="border-destructive/50 bg-destructive/10">
                         <AlertCircle />
                         <AlertTitle className="text-destructive">Sign-in error</AlertTitle>
-                        <AlertDescription className="text-xs">{googleAuthError}</AlertDescription>
+                        <AlertDescription className="text-sm text-muted-foreground">{googleAuthError}</AlertDescription>
                     </Alert>
                 )}
 
-                <FieldSeparator className="my-0 *:data-[slot=field-separator-content]:bg-card">
-                    or continue with email
-                </FieldSeparator>
+                <div className="flex items-center gap-3">
+                    <Separator className="flex-1" />
+                    <span className="shrink-0 text-xs leading-none text-muted-foreground">
+                        or continue with email
+                    </span>
+                    <Separator className="flex-1" />
+                </div>
 
                 {/* Locked email chip from ?email= or direct editable input */}
                 {lockedEmail ? (
-                    <Field className="gap-1">
-                        <Item variant="outline" size="xs" className="flex-nowrap bg-muted/40">
-                            <ItemMedia variant="icon">
-                                <Lock className="text-muted-foreground" />
-                            </ItemMedia>
-                            <ItemContent className="min-w-0">
-                                <ItemTitle className="w-full truncate font-normal">
-                                    <span className="truncate">
-                                        <span className="text-muted-foreground">Signing in as </span>
-                                        <span className="font-medium">{lockedEmail}</span>
-                                    </span>
-                                </ItemTitle>
-                            </ItemContent>
-                            <ItemActions>
-                                <Button
-                                    type="button"
-                                    variant="link"
-                                    size="xs"
-                                    onClick={() => {
-                                        onUnlockEmail();
-                                        setGoogleAuthError(null);
-                                    }}
-                                >
-                                    Change
-                                </Button>
-                            </ItemActions>
-                        </Item>
-                        <FieldDescription className="text-xs">
-                            Use this email to match the courses from your reminder email.
-                        </FieldDescription>
-                    </Field>
+                    <Item variant="outline" size="xs" className="flex-nowrap bg-muted/40">
+                        <ItemMedia variant="icon">
+                            <Lock className="text-muted-foreground" />
+                        </ItemMedia>
+                        <ItemContent className="min-w-0">
+                            <ItemTitle className="w-full truncate font-normal">
+                                <span className="truncate">
+                                    <span className="text-muted-foreground">Signing in as </span>
+                                    <span className="font-medium">{lockedEmail}</span>
+                                </span>
+                            </ItemTitle>
+                        </ItemContent>
+                        <ItemActions>
+                            <Button
+                                type="button"
+                                variant="link"
+                                size="xs"
+                                onClick={() => {
+                                    onUnlockEmail();
+                                    setGoogleAuthError(null);
+                                }}
+                            >
+                                Change
+                            </Button>
+                        </ItemActions>
+                    </Item>
                 ) : (
                     <Field className="gap-1">
                         <FieldLabel htmlFor="login-email" className="leading-none">Email</FieldLabel>
@@ -183,59 +170,30 @@ export default function SignInView({
                     </Field>
                 )}
 
-                {/* Ignore empty selection arrays so one auth tab always remains active */}
-                <ToggleGroup
-                    value={[activeTab]}
-                    onValueChange={(values) => {
-                        if (values.length > 0) setActiveTab(values[0]);
-                    }}
-                    spacing={1}
-                    className="grid w-full grid-cols-2 rounded-lg border bg-muted/50 p-1"
-                >
-                    <ToggleGroupItem
-                        value="email-link"
-                        className="h-8 gap-1.5 text-xs data-[pressed]:bg-background data-[pressed]:text-foreground data-[pressed]:shadow-xs"
-                    >
-                        <Mail className="size-3.5" />
-                        Email link
-                    </ToggleGroupItem>
-                    <ToggleGroupItem
-                        value="password"
-                        className="h-8 gap-1.5 text-xs data-[pressed]:bg-background data-[pressed]:text-foreground data-[pressed]:shadow-xs"
-                    >
-                        <Lock className="size-3.5" />
-                        Password
-                    </ToggleGroupItem>
-                </ToggleGroup>
-
-                {activeTab === "email-link" ? (
-                    <EmailLinkTab
-                        email={lockedEmail || email}
-                        status={linkStatus}
-                        error={linkError}
-                        onSend={handleSendEmailLink}
-                    />
-                ) : (
-                    <PasswordTab
-                        email={lockedEmail || email}
-                        onSuccess={() => navigate("/app", { replace: true })}
-                        onForgotPassword={onForgotPassword}
-                    />
+                {linkError && (
+                    <Alert variant="destructive" className="border-destructive/50 bg-destructive/10">
+                        <AlertCircle />
+                        <AlertTitle className="text-destructive">Unable to send link</AlertTitle>
+                        <AlertDescription className="text-sm text-muted-foreground">{linkError}</AlertDescription>
+                    </Alert>
                 )}
-            </CardContent>
 
-            <CardFooter className="justify-center border-t bg-muted/20 py-3 text-xs text-muted-foreground">
-                <span>Prefer a password?&nbsp;</span>
                 <Button
                     type="button"
-                    variant="link"
-                    size="xs"
-                    className="h-auto p-0 text-xs"
-                    onClick={onSetUpPassword}
+                    className="w-full"
+                    disabled={!effectiveEmail || linkStatus === "sending"}
+                    onClick={handleSendEmailLink}
                 >
-                    Set up a password
+                    {linkStatus === "sending" ? (
+                        <>
+                            <Spinner />
+                            Sending link...
+                        </>
+                    ) : (
+                        "Send sign-in link"
+                    )}
                 </Button>
-            </CardFooter>
+            </CardContent>
         </>
     );
 }
