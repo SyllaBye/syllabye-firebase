@@ -8,6 +8,7 @@ import { functions } from "./firebase";
 // CREATE
 export const createSyllabusMetadata = httpsCallable(functions, "firestoreOperations-createSyllabusMetadata");
 export const sendSyllabusReminders = httpsCallable(functions, "emailOperations-sendSyllabusReminders");
+export const sendEmailSignInLink = httpsCallable(functions, "authOperations-sendEmailSignInLink");
 
 // READ
 export { getOfferingsCount } from "./functions/getOfferingsCount";
@@ -21,6 +22,7 @@ export { getProfessors } from "./functions/getProfessors";
 export { getOfferings } from "./functions/getOfferings";
 export const resolveCurrentUser = httpsCallable(functions, "firestoreOperations-resolveCurrentUser");
 export const previewSyllabusReminder = httpsCallable(functions, "emailOperations-previewSyllabusReminder");
+export const findUserEmailHint = httpsCallable(functions, "authOperations-findUserEmailHint");
 
 export const completeSyllabusMetadataReview = httpsCallable(functions, "firestoreOperations-completeSyllabusMetadataReview")
 export const scoreSyllabusOfferingMatch = httpsCallable(functions, "syllabus-scoreSyllabusOfferingMatch");
