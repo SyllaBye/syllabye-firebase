@@ -1,5 +1,6 @@
 import { Button } from "@/shadcn/ui/button";
 import { Mail, Upload, Eye, Pencil } from "lucide-react";
+import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
 
 
@@ -30,26 +31,51 @@ function OfferingActions({ professorKey, hasSyllabus, selectDialogOption, hoveri
                     <Mail className="h-4 w-4" />
                 </Button>}
 
-                <Button
-                    variant={hovering ? "default" : "outline"}
-                    size="icon"
-                    className="transition-all duration-300 ease-in-out hover:scale-105"
-                    title="Upload syllabus"
-                    onClick={() => selectDialogOption("upload")}
+                <div
+                    onClick={() => {
+                        if (professorKey == null) {
+                            toast.error("Uploads for unassigned course offerings are not allowed. Please assign a professor to the course offering first.", {
+                                duration: 5000,
+                                id: "offering-upload-unassigned"
+                            });
+                            return;
+                        }
+                    }}
                 >
-                    <Upload className="h-4 w-4" />
-                </Button>
-
-                <Button
-                    disabled={!hasSyllabus}
-                    variant={(hovering && hasSyllabus) ? "default" : "outline"}
-                    size="icon"
-                    className="transition-all duration-300 ease-in-out hover:scale-105"
-                    title="View syllabus"
-                    onClick={() => selectDialogOption("view")}
+                    <Button
+                        disabled={professorKey == null}
+                        variant={(hovering && professorKey != null) ? "default" : "outline"}
+                        size="icon"
+                        className="transition-all duration-300 ease-in-out hover:scale-105"
+                        title="Upload syllabus"
+                        onClick={() => selectDialogOption("upload")}
+                    >
+                        <Upload className="h-4 w-4" />
+                    </Button>
+                </div>
+                
+                <div
+                    onClick={() => {
+                        if (!hasSyllabus) {
+                            toast.error("No syllabus available to view. Please upload a syllabus to the course offering first.", {
+                                duration: 5000,
+                                id: "offering-view-not-available"
+                            });
+                            return;
+                        }
+                    }}
                 >
-                    <Eye className="h-4 w-4" />
-                </Button>
+                    <Button
+                        disabled={!hasSyllabus}
+                        variant={(hovering && hasSyllabus) ? "default" : "outline"}
+                        size="icon"
+                        className="transition-all duration-300 ease-in-out hover:scale-105"
+                        title="View syllabus"
+                        onClick={() => selectDialogOption("view")}
+                    >
+                        <Eye className="h-4 w-4" />
+                    </Button>
+                </div>
 
                 {/* Only admins can edit */}
                 {hasAdminAccess && <Button
