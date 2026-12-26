@@ -35,8 +35,7 @@ function normalizeRecipientEmails(recipientEmails) {
  *
  * @param {Object} params
  * @param {string[]} params.recipientEmails - Recipient email addresses.
- * @param {string} params.fromAddress - Verified SES sender email address.
- * @param {function(string): (Buffer|Uint8Array|Promise<Buffer|Uint8Array>)} params.buildRawEmail - Per-recipient raw MIME builder.
+ * @param {function(string): (Buffer|Uint8Array|Promise<Buffer|Uint8Array>)} params.buildRawEmail - Per-recipient raw MIME builder (includes the From header).
  * @param {string} params.awsRegion - AWS region hosting the SES identity.
  * @param {Object|string} params.accessKeyId - Firebase secret or string containing AWS access key ID.
  * @param {Object|string} params.secretAccessKey - Firebase secret or string containing AWS secret access key.
@@ -46,7 +45,6 @@ function normalizeRecipientEmails(recipientEmails) {
  */
 async function deliverIndividually({
     recipientEmails,
-    fromAddress,
     buildRawEmail,
     awsRegion,
     accessKeyId,
@@ -73,7 +71,6 @@ async function deliverIndividually({
             const rawEmailBuffer = await buildRawEmail(recipientEmail)
             return sendRawEmailViaSes({
                 rawEmailBuffer,
-                fromAddress,
                 recipientEmail,
                 awsRegion,
                 accessKeyId,

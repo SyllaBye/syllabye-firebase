@@ -55,7 +55,6 @@ async function sendNoticeEmail({
     // 3. Compose and send individually to each recipient, logging failures without throwing.
     const { successfulRecipients, failedRecipients } = await deliverIndividually({
         recipientEmails,
-        fromAddress,
         buildRawEmail: recipientEmail => composeRawEmail({
             from: fromAddress,
             to: recipientEmail,

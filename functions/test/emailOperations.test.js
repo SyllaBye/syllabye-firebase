@@ -12,7 +12,7 @@ const { escapeHtml, textToHtmlParagraphs } = require("../src/emailOperations/tem
 const { hashEmailBuffer } = require("../src/emailOperations/utils/shared/hashEmailBuffer.js")
 const { isAutomatedEmail } = require("../src/emailOperations/utils/inbound/isAutomatedEmail.js")
 const { validateTicketEmailSender } = require("../src/emailOperations/utils/inbound/validateTicketEmailSender.js")
-const { getTicketExpirationStatus } = require("../src/emailOperations/utils/shared/reminderHelpers.js")
+const { formatSenderDisplayName, getTicketExpirationStatus } = require("../src/emailOperations/utils/shared/reminderHelpers.js")
 const { parseInboundEmail } = require("../src/emailOperations/utils/inbound/parseInboundEmail.js")
 const { composeRawEmail } = require("../src/emailOperations/utils/outbound/composeRawEmail.js")
 
@@ -469,7 +469,6 @@ test("broadcastTicketEmail deduplicates, calls buildRawEmail per recipient, and 
             ticketKey: "ticket-1",
             messageKey: "msg-1",
             recipientEmails: recipients,
-            fromAddress: "ticket-1@reply.syllabye.org",
             buildRawEmail: (recipientEmail) => {
                 builtFor.push(recipientEmail)
                 return Buffer.from(`To: ${recipientEmail}\r\n\r\nHi`, "utf8")
@@ -570,7 +569,7 @@ test("sendNoticeEmail suppresses automated senders, sends from system address, a
         failedRecipients: ["fail@example.edu"]
     })
     assert.strictEqual(sesCalls.length, 2)
-    assert.ok(sesCalls.every(call => call.fromAddress === "no-reply@syllabye.org"))
+    assert.ok(sesCalls.every(call => call.rawEmailBuffer.toString("utf8").includes("no-reply@syllabye.org")))
 })
 
 // --- receiveInboundEmail branching ---
@@ -638,6 +637,7 @@ test("receiveInboundEmail handles missing ticket, expired ticket, SNS retry, den
                 validateTicketEmailSender: () => senderResult
             },
             "./utils/shared/reminderHelpers.js": {
+                formatSenderDisplayName,
                 getCurrentSemesterKey: async () => "2027_1",
                 getTicketExpirationStatus
             },
@@ -662,10 +662,11 @@ test("receiveInboundEmail handles missing ticket, expired ticket, SNS retry, den
             },
             "./utils/outbound/broadcastTicketEmail.js": {
                 broadcastTicketEmail: async (payload) => {
+                    const sampleRaw = payload.buildRawEmail(payload.recipientEmails[0]).toString("utf8")
                     events.push({
                         type: "broadcast",
                         recipientEmails: payload.recipientEmails,
-                        fromAddress: payload.fromAddress
+                        rawFrom: sampleRaw
                     })
                     return { status: "SUCCESS", successfulRecipients: payload.recipientEmails, failedRecipients: [] }
                 }
@@ -774,7 +775,7 @@ test("receiveInboundEmail handles missing ticket, expired ticket, SNS retry, den
         const broadcast = events.find(e => e.type === "broadcast")
         assert.ok(broadcast)
         assert.deepStrictEqual(broadcast.recipientEmails, ["staff@example.edu"])
-        assert.strictEqual(broadcast.fromAddress, "reminder@syllabye.org")
+        assert.ok(broadcast.rawFrom.includes("reminder@syllabye.org"))
         assert.ok(events.some(e => e.type === "deleteS3"))
     }
 
@@ -984,6 +985,7 @@ test("sendSyllabusReminders creates semesterKey tickets, filters respondents to 
             },
             "./utils/shared/reminderHelpers.js": {
                 formatDisplayName: (f, l) => [f, l].filter(Boolean).join(" "),
+                formatSenderDisplayName,
                 getCurrentSemesterKey: async () => "2027_1"
             },
             "#utils/authorization.js": {
@@ -1056,8 +1058,8 @@ test("sendSyllabusReminders creates semesterKey tickets, filters respondents to 
     assert.strictEqual(storedTicket.collectionGroup, "first-eight-and-sixteen")
     assert.strictEqual(storedTicket.semesterKey, "2027_1")
     assert.deepStrictEqual(storedTicket.assignedRespondentKeys, ["dev1"])
-    assert.strictEqual(broadcasts[0].fromAddress, "reminder@syllabye.org")
     const rawFrom = broadcasts[0].rawEmailBuffer.toString("utf8")
+    assert.ok(rawFrom.includes("reminder@syllabye.org"))
     assert.ok(
         rawFrom.includes("Alex Admin via SyllaBye") ||
         rawFrom.includes(Buffer.from("Alex Admin via SyllaBye", "utf8").toString("base64"))

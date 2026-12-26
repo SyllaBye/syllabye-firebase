@@ -65,7 +65,7 @@ exports.previewSyllabusReminder = onCall(async (request) => {
         extraNote
     } = validatePreviewPayload(request.data)
 
-    // 3. Render the canonical plain-text syllabusReminder template.
+    // 3. Render the unified syllabusReminder template (minimal HTML + plain-text fallback).
     return renderTemplate("syllabusReminder", {
         professorName,
         senderName,

@@ -24,7 +24,7 @@ const {
 const { validateTicketEmailSender } = require("./utils/inbound/validateTicketEmailSender.js")
 const { hashEmailBuffer } = require("./utils/shared/hashEmailBuffer.js")
 const { loadTicketParticipants } = require("./utils/shared/loadTicketParticipants.js")
-const { getCurrentSemesterKey, getTicketExpirationStatus } = require("./utils/shared/reminderHelpers.js")
+const { formatSenderDisplayName, getCurrentSemesterKey, getTicketExpirationStatus } = require("./utils/shared/reminderHelpers.js")
 const { uploadRawEmailToStorage } = require("./utils/shared/uploadRawEmailToStorage.js")
 const { createEmailMessageRecord } = require("./utils/shared/createEmailMessageRecord.js")
 const { updateEmailMessageDelivery } = require("./utils/shared/updateEmailMessageDelivery.js")
@@ -111,7 +111,14 @@ exports.receiveInboundEmail = onRequest({
 
         const email = await parseInboundEmail(emailBuffer)
 
-        // Shared exit helper: optionally sends a system notice, deletes S3, returns 200 OK.
+        /**
+         * Shared terminal handler: optionally sends a system notice from
+         * no-reply@syllabye.org (skipping automated senders), deletes the
+         * temporary S3 object, and returns 200 OK to stop SNS retries.
+         *
+         * @param {string} [templateName] - Optional notice template name.
+         * @returns {Promise<void>}
+         */
         const finish = async (templateName) => {
             if (templateName) {
                 await sendNoticeEmail({
@@ -144,7 +151,7 @@ exports.receiveInboundEmail = onRequest({
         } catch (error) {
             if (error instanceof TicketNotFoundError) {
                 console.warn(`Inbound email received for missing ticket "${error.ticketKey}".`)
-                await finish("ticketNotFound")
+                await finish("ticketNotFound") // Sends notice, deletes temp S3 object, returns 200 OK.
                 return
             }
 
@@ -160,7 +167,7 @@ exports.receiveInboundEmail = onRequest({
 
         if (expirationStatus === "EXPIRED") {
             console.warn(`Inbound email rejected for expired ticket "${ticket.id}".`)
-            await finish("ticketExpired")
+            await finish("ticketExpired") // Sends notice, deletes temp S3 object, returns 200 OK.
             return
         }
 
@@ -185,17 +192,17 @@ exports.receiveInboundEmail = onRequest({
 
         // 10. Short-circuit SNS retries so broadcasts and denial notices are never duplicated.
         if (!created) {
-            await finish()
+            await finish() // Deletes temp S3 object, returns 200 OK.
             return
         }
 
         // 11. Notify unauthorized senders from the system address and stop processing.
         if (status === "DENIED") {
-            await finish("unauthorizedSender")
+            await finish("unauthorizedSender") // Sends notice, deletes temp S3 object, returns 200 OK.
             return
         }
 
-        // 12. Broadcast approved replies to all other ticket participants (excluding sender).
+        // 12A. Exclude the sender so replies never echo back to the same address.
         const normalizedSender = email.sender.trim().toLowerCase()
         const recipientEmails = participants.allParticipants
             .map(participant =>
@@ -205,6 +212,7 @@ exports.receiveInboundEmail = onRequest({
             )
             .filter(address => address && address !== normalizedSender)
 
+        // 12B. If no other participants remain, mark message SUCCESS without sending.
         if (recipientEmails.length === 0) {
             await updateEmailMessageDelivery({
                 ticketKey: ticket.id,
@@ -214,9 +222,8 @@ exports.receiveInboundEmail = onRequest({
                 status: "SUCCESS"
             })
         } else {
-            const rawSenderName = senderName || email.senderName || email.sender
-            const safeSenderName = rawSenderName.replace(/[\x00-\x1F\x7F<>"]/g, " ").replace(/\s+/g, " ").trim()
-            const displayName = safeSenderName ? `${safeSenderName} via SyllaBye` : "SyllaBye"
+            // 12C. Build DMARC-safe From display name and RFC threading headers.
+            const displayName = formatSenderDisplayName(senderName || email.senderName || email.sender)
             const references = [
                 ...new Set([
                     ...(email.references || []),
@@ -227,11 +234,11 @@ exports.receiveInboundEmail = onRequest({
             const hasHtml = Boolean(email.html)
             const hasAttachments = Array.isArray(email.attachments) && email.attachments.length > 0
 
+            // 12D. Broadcast individually via SESv2 and persist SUCCESS/ERROR status on the message doc.
             await broadcastTicketEmail({
                 ticketKey: ticket.id,
                 messageKey,
                 recipientEmails,
-                fromAddress: REMINDER_FROM_ADDRESS,
                 buildRawEmail: recipientEmail => composeRawEmail({
                     from: REMINDER_FROM_ADDRESS,
                     fromName: displayName,
@@ -249,7 +256,7 @@ exports.receiveInboundEmail = onRequest({
         }
 
         // 13. Remove the temporary S3 object and acknowledge successful processing.
-        await finish()
+        await finish() // Deletes temp S3 object, returns 200 OK.
     } catch (error) {
         console.error("Inbound email processing failed:", error)
 

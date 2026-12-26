@@ -8,9 +8,128 @@ import { useUsers } from "./useUsers";
 const PENDING_STATUS_KEYS = ["NOT_UPLOADED", "DENIED"];
 
 /**
+ * Maps each individual term document ID (e.g. "sixteen-weeks") to its shared
+ * UI collectionGroup string.
+ *
+ * @param {import("firebase/firestore").QuerySnapshot} snapshot - Firestore `periods` snapshot.
+ * @returns {Record<string, string>} Map of term doc ID to trimmed collectionGroup.
+ */
+function buildPeriodGroupMap(snapshot) {
+    const groupMap = {};
+    for (const periodDoc of snapshot.docs) {
+        const group = periodDoc.data()?.collectionGroup;
+        if (typeof group === "string" && group.trim()) {
+            groupMap[periodDoc.id] = group.trim();
+        }
+    }
+    return groupMap;
+}
+
+/**
+ * Indexes course names by `"subjectKey|courseCode"` for offering label formatting.
+ *
+ * @param {import("firebase/firestore").QuerySnapshot} snapshot - Firestore `courses` snapshot.
+ * @returns {Record<string, string>} Map of `"subjectKey|courseCode"` to course name.
+ */
+function buildCourseNameMap(snapshot) {
+    const nameMap = {};
+    for (const courseDoc of snapshot.docs) {
+        const course = courseDoc.data() || {};
+        nameMap[`${course.subjectKey}|${course.courseCode}`] = course.name || "";
+    }
+    return nameMap;
+}
+
+/**
+ * Extracts the most recent ticket `createdAt` per `"collectionGroup|professorKey"`
+ * from a snapshot already ordered by `createdAt desc`.
+ *
+ * @param {import("firebase/firestore").QuerySnapshot} snapshot - Firestore `email-tickets` snapshot.
+ * @returns {Record<string, *>} Map of `"collectionGroup|professorKey"` to latest `createdAt`.
+ */
+function buildLatestReminderMap(snapshot) {
+    const latestByKey = {};
+    for (const ticketDoc of snapshot.docs) {
+        const ticket = ticketDoc.data();
+        const bucketKey = `${ticket.collectionGroup}|${ticket.professorKey}`;
+        if (!(bucketKey in latestByKey)) {
+            latestByKey[bucketKey] = ticket.createdAt;
+        }
+    }
+    return latestByKey;
+}
+
+/**
+ * Groups pending offerings by `(collectionGroup, professorKey)` and joins
+ * professor details, formatted course offering labels, and last-reminded timestamps.
+ *
+ * @param {object} params
+ * @param {Array<{ id: string, fields: object }>} params.activeProfessors - Live active professor user docs.
+ * @param {Array<object>} params.pendingOfferings - Current semester offerings with `NOT_UPLOADED` or `DENIED`.
+ * @param {Record<string, string>} params.periodGroupByTermKey - Term ID to collectionGroup map.
+ * @param {Record<string, string>} params.courseNamesByKey - `"subjectKey|courseCode"` to course name map.
+ * @param {Record<string, *>} params.lastRemindedByKey - `"collectionGroup|professorKey"` to latest ticket timestamp.
+ * @returns {Array<object>} Aggregated professor rows for the Email Center transfer list.
+ */
+function buildProfessorRows({
+    activeProfessors,
+    pendingOfferings,
+    periodGroupByTermKey,
+    courseNamesByKey,
+    lastRemindedByKey,
+}) {
+    const userById = new Map(activeProfessors.map((user) => [user.id, user.fields]));
+    const groupedCounts = new Map();
+
+    for (const offering of pendingOfferings) {
+        const professorKey = offering.professorKey;
+        const periodId = periodGroupByTermKey[offering.termKey];
+        // Skip unassigned offerings, unmapped periods, or inactive/missing professor accounts.
+        if (!professorKey || !periodId || !userById.has(professorKey)) continue;
+
+        const bucketKey = `${periodId}|${professorKey}`;
+        if (!groupedCounts.has(bucketKey)) {
+            groupedCounts.set(bucketKey, {
+                professorKey,
+                periodId,
+                notUploadedCount: 0,
+                rejectedCount: 0,
+                offerings: [],
+            });
+        }
+
+        const counts = groupedCounts.get(bucketKey);
+        const codeLabel = `${offering.subjectKey} ${offering.courseCode}-${offering.sectionCodeKey}`;
+        const courseName = courseNamesByKey[`${offering.subjectKey}|${offering.courseCode}`];
+        counts.offerings.push(courseName ? `${codeLabel}: ${courseName}` : codeLabel);
+        if (offering.statusKey === "NOT_UPLOADED") {
+            counts.notUploadedCount++;
+        } else if (offering.statusKey === "DENIED") {
+            counts.rejectedCount++;
+        }
+    }
+
+    return [...groupedCounts.values()].map(({ professorKey, periodId, notUploadedCount, rejectedCount, offerings }) => {
+        const fields = userById.get(professorKey);
+        return {
+            id: professorKey,
+            periodId,
+            nameFirst: fields.nameFirst ?? "",
+            nameLast: fields.nameLast ?? "",
+            email: fields.email ?? "",
+            notUploadedCount,
+            rejectedCount,
+            offerings: [...offerings].sort((a, b) => a.localeCompare(b)),
+            lastRemindedAt: lastRemindedByKey[`${periodId}|${professorKey}`] ?? null,
+        };
+    });
+}
+
+
+/**
  * Loads live Email Center data for the active semester specified by Remote Config
  * parameter `currentSemesterKey`, joining pending offerings, periods, semester
- * metadata, and active professor records in real time.
+ * metadata, email tickets, and active professor records in real time.
  *
  * @returns {{
  *     currentSemesterKey: string,
@@ -83,15 +202,18 @@ export function useEmailCenterData() {
         };
     }, []);
 
-    // 2. Subscribe to the active semester, periods mapping, courses, and pending offerings in parallel.
+    // 2. Subscribe to semester, periods, courses, pending offerings, and semester tickets in parallel.
     useEffect(() => {
         if (!currentSemesterKey) return;
 
-        // Track initial snapshot arrival across all 5 listeners before clearing firestoreLoading.
-        let pendingSnapshots = 5;
-        const markReady = () => {
-            pendingSnapshots = Math.max(0, pendingSnapshots - 1);
-            if (pendingSnapshots === 0) {
+        setFirestoreLoading(true);
+        setError(null);
+
+        // Clear firestoreLoading only once every listener has delivered its initial snapshot.
+        const ready = { semester: false, periods: false, courses: false, offerings: false, tickets: false };
+        const markLoaded = (key) => {
+            ready[key] = true;
+            if (Object.values(ready).every(Boolean)) {
                 setFirestoreLoading(false);
             }
         };
@@ -101,40 +223,20 @@ export function useEmailCenterData() {
             setFirestoreLoading(false);
         };
 
-        setFirestoreLoading(true);
-        setError(null);
-
-        // Guard per listener so subsequent live updates do not decrement pendingSnapshots twice.
-        const initialized = { semester: false, periods: false, courses: false, offerings: false, tickets: false };
-        const settle = (key) => {
-            if (!initialized[key]) {
-                initialized[key] = true;
-                markReady();
-            }
-        };
-
         const unsubSemester = onSnapshot(
             doc(db, "semesters", currentSemesterKey),
             (snap) => {
                 setSemesterName(snap.data()?.name ?? currentSemesterKey);
-                settle("semester");
+                markLoaded("semester");
             },
             handleListenerError
         );
 
-        // Map individual term IDs (e.g. "sixteen-weeks") to their shared UI collectionGroup.
         const unsubPeriods = onSnapshot(
             collection(db, "periods"),
             (snap) => {
-                const groupMap = {};
-                for (const periodDoc of snap.docs) {
-                    const group = periodDoc.data()?.collectionGroup;
-                    if (typeof group === "string" && group.trim()) {
-                        groupMap[periodDoc.id] = group.trim();
-                    }
-                }
-                setPeriodGroupByTermKey(groupMap);
-                settle("periods");
+                setPeriodGroupByTermKey(buildPeriodGroupMap(snap));
+                markLoaded("periods");
             },
             handleListenerError
         );
@@ -142,18 +244,12 @@ export function useEmailCenterData() {
         const unsubCourses = onSnapshot(
             collection(db, "courses"),
             (snap) => {
-                const nameMap = {};
-                for (const courseDoc of snap.docs) {
-                    const course = courseDoc.data() || {};
-                    nameMap[`${course.subjectKey}|${course.courseCode}`] = course.name || "";
-                }
-                setCourseNamesByKey(nameMap);
-                settle("courses");
+                setCourseNamesByKey(buildCourseNameMap(snap));
+                markLoaded("courses");
             },
             handleListenerError
         );
 
-        // Only fetch offerings needing action (NOT_UPLOADED or DENIED) for the current semester.
         const offeringsQuery = query(
             collection(db, "offerings"),
             where("semesterKey", "==", currentSemesterKey),
@@ -163,12 +259,11 @@ export function useEmailCenterData() {
             offeringsQuery,
             (snap) => {
                 setPendingOfferings(snap.docs.map((offeringDoc) => offeringDoc.data() || {}));
-                settle("offerings");
+                markLoaded("offerings");
             },
             handleListenerError
         );
 
-        // Sort newest-first so the first ticket seen per (collectionGroup, professorKey) is the last reminded date.
         const ticketsQuery = query(
             collection(db, "email-tickets"),
             where("semesterKey", "==", currentSemesterKey),
@@ -177,16 +272,8 @@ export function useEmailCenterData() {
         const unsubTickets = onSnapshot(
             ticketsQuery,
             (snap) => {
-                const latestByKey = {};
-                for (const ticketDoc of snap.docs) {
-                    const ticket = ticketDoc.data();
-                    const bucketKey = `${ticket.collectionGroup}|${ticket.professorKey}`;
-                    if (!(bucketKey in latestByKey)) {
-                        latestByKey[bucketKey] = ticket.createdAt;
-                    }
-                }
-                setLastRemindedByKey(latestByKey);
-                settle("tickets");
+                setLastRemindedByKey(buildLatestReminderMap(snap));
+                markLoaded("tickets");
             },
             handleListenerError
         );
@@ -200,55 +287,17 @@ export function useEmailCenterData() {
         };
     }, [currentSemesterKey]);
 
-    // 3. Aggregate pending offering counts per (collectionGroup, professorKey).
-    const professors = useMemo(() => {
-        const userById = new Map(activeProfessors.map((user) => [user.id, user.fields]));
-        const groupedCounts = new Map();
-
-        for (const offering of pendingOfferings) {
-            const professorKey = offering.professorKey;
-            const periodId = periodGroupByTermKey[offering.termKey];
-            // Skip unassigned offerings, unmapped periods, or inactive/missing professor accounts.
-            if (!professorKey || !periodId || !userById.has(professorKey)) continue;
-
-            // Key by periodId|professorKey so professors teaching in both groups get one entry per group.
-            const bucketKey = `${periodId}|${professorKey}`;
-            if (!groupedCounts.has(bucketKey)) {
-                groupedCounts.set(bucketKey, {
-                    professorKey,
-                    periodId,
-                    notUploadedCount: 0,
-                    rejectedCount: 0,
-                    offerings: [],
-                });
-            }
-
-            const counts = groupedCounts.get(bucketKey);
-            const codeLabel = `${offering.subjectKey} ${offering.courseCode}-${offering.sectionCodeKey}`;
-            const courseName = courseNamesByKey[`${offering.subjectKey}|${offering.courseCode}`];
-            counts.offerings.push(courseName ? `${codeLabel}: ${courseName}` : codeLabel);
-            if (offering.statusKey === "NOT_UPLOADED") {
-                counts.notUploadedCount++;
-            } else if (offering.statusKey === "DENIED") {
-                counts.rejectedCount++;
-            }
-        }
-
-        return [...groupedCounts.values()].map(({ professorKey, periodId, notUploadedCount, rejectedCount, offerings }) => {
-            const fields = userById.get(professorKey);
-            return {
-                id: professorKey,
-                periodId,
-                nameFirst: fields.nameFirst ?? "",
-                nameLast: fields.nameLast ?? "",
-                email: fields.email ?? "",
-                notUploadedCount,
-                rejectedCount,
-                offerings: [...offerings].sort((a, b) => a.localeCompare(b)),
-                lastRemindedAt: lastRemindedByKey[`${periodId}|${professorKey}`] ?? null,
-            };
-        });
-    }, [activeProfessors, pendingOfferings, periodGroupByTermKey, courseNamesByKey, lastRemindedByKey]);
+    // 3. Join live snapshots into per-(collectionGroup, professorKey) rows for the UI.
+    const professors = useMemo(
+        () => buildProfessorRows({
+            activeProfessors,
+            pendingOfferings,
+            periodGroupByTermKey,
+            courseNamesByKey,
+            lastRemindedByKey,
+        }),
+        [activeProfessors, pendingOfferings, periodGroupByTermKey, courseNamesByKey, lastRemindedByKey]
+    );
 
     return {
         currentSemesterKey,

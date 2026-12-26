@@ -16,7 +16,7 @@ const {
 } = require("./config.js")
 const { renderTemplate } = require("./templates/index.js")
 const { hashEmailBuffer } = require("./utils/shared/hashEmailBuffer.js")
-const { formatDisplayName, getCurrentSemesterKey } = require("./utils/shared/reminderHelpers.js")
+const { formatDisplayName, formatSenderDisplayName, getCurrentSemesterKey } = require("./utils/shared/reminderHelpers.js")
 const { uploadRawEmailToStorage } = require("./utils/shared/uploadRawEmailToStorage.js")
 const { createEmailMessageRecord } = require("./utils/shared/createEmailMessageRecord.js")
 const { composeRawEmail } = require("./utils/outbound/composeRawEmail.js")
@@ -162,12 +162,7 @@ async function loadAssignedRespondents(respondentKeys) {
             continue
         }
 
-        const email = typeof userData.email === "string"
-            ? userData.email.trim().toLowerCase()
-            : ""
-        if (!email) {
-            console.warn(`Assigned respondent user document "${userDoc.id}" has no valid email.`)
-        }
+        const email = userData.email.trim().toLowerCase()
 
         validRespondentKeys.push(userDoc.id)
         assignedRespondents.push({
@@ -305,6 +300,7 @@ exports.sendSyllabusReminders = onCall({
         let professorEmail = ""
 
         try {
+            // 5A. Load the target professor user document and verify their email address.
             const professorRef = db.collection("users").doc(professorKey)
             const professorSnap = await professorRef.get()
 
@@ -334,7 +330,7 @@ exports.sendSyllabusReminders = onCall({
                 continue
             }
 
-            // Hard safeguard: developer accounts may only email other developers.
+            // 5B. Hard safeguard: developer accounts may only email other developers.
             if (isDeveloperCaller && professorData.activeDeveloper !== true) {
                 results.push(errorResult(
                     professorName || professorKey,
@@ -345,6 +341,7 @@ exports.sendSyllabusReminders = onCall({
                 continue
             }
 
+            // 5C. Confirm the professor has pending offerings in this collection group.
             const offerings = offeringsByProfessor.get(professorKey) || []
             if (offerings.length === 0) {
                 results.push(errorResult(
@@ -356,6 +353,7 @@ exports.sendSyllabusReminders = onCall({
                 continue
             }
 
+            // 5D. Create a standalone email-tickets document (expires when semesterKey !== currentSemesterKey).
             const ticketRef = db.collection("email-tickets").doc()
             ticketKey = ticketRef.id
 
@@ -368,6 +366,7 @@ exports.sendSyllabusReminders = onCall({
                 semesterKey: currentSemesterKey
             })
 
+            // 5E. Render reminder, compose raw MIME, archive .eml, and create PENDING message metadata.
             const replyAddress = `${ticketKey}${REPLY_DOMAIN}`
             const { subject, text, html } = renderTemplate("syllabusReminder", {
                 professorName,
@@ -377,12 +376,10 @@ exports.sendSyllabusReminders = onCall({
                 extraNote
             })
 
-            const safeAdminName = adminName.replace(/[\x00-\x1F\x7F<>"]/g, " ").replace(/\s+/g, " ").trim()
-            const fromName = safeAdminName ? `${safeAdminName} via SyllaBye` : "SyllaBye"
             const messageId = `<${randomUUID()}${REPLY_DOMAIN}>`
             const rawEmailBuffer = composeRawEmail({
                 from: REMINDER_FROM_ADDRESS,
-                fromName,
+                fromName: formatSenderDisplayName(adminName),
                 to: professorEmail,
                 replyTo: replyAddress,
                 subject,
@@ -393,6 +390,7 @@ exports.sendSyllabusReminders = onCall({
             const messageKey = hashEmailBuffer(rawEmailBuffer)
 
             await uploadRawEmailToStorage(rawEmailBuffer, ticketKey, messageKey)
+            // Uses Firestore create() so duplicate messageKeys never overwrite existing records.
             await createEmailMessageRecord({
                 ticketKey,
                 messageKey,
@@ -402,11 +400,11 @@ exports.sendSyllabusReminders = onCall({
                 status: "PENDING"
             })
 
+            // 5F. Send via SESv2 (updates message status to SUCCESS/ERROR) and record batch result.
             const delivery = await broadcastTicketEmail({
                 ticketKey,
                 messageKey,
                 recipientEmails: [professorEmail],
-                fromAddress: REMINDER_FROM_ADDRESS,
                 rawEmailBuffer,
                 ...awsConfig
             })
@@ -442,6 +440,7 @@ exports.sendSyllabusReminders = onCall({
         )
     ]
 
+    // sendNoticeEmail suppresses automated senders and catches per-recipient errors without throwing.
     const notification = await sendNoticeEmail({
         templateName: "reminderBatchSummary",
         templateData: {

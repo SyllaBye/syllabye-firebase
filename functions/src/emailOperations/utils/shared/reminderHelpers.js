@@ -16,6 +16,20 @@ function formatDisplayName(nameFirst, nameLast) {
 }
 
 /**
+ * Sanitizes a sender name and formats it as a DMARC-safe display name for
+ * reflected replies and reminders (e.g. "Alex Admin via SyllaBye").
+ *
+ * @param {*} rawName - Raw sender display name.
+ * @returns {string} Formatted display name, falling back to "SyllaBye" when blank.
+ */
+function formatSenderDisplayName(rawName) {
+    const safeName = typeof rawName === "string"
+        ? rawName.replace(/[\x00-\x1F\x7F<>"]/g, " ").replace(/\s+/g, " ").trim()
+        : ""
+    return safeName ? `${safeName} via SyllaBye` : "SyllaBye"
+}
+
+/**
  * Reads the active semester document key from Firebase Remote Config.
  *
  * @returns {Promise<string>} Trimmed currentSemesterKey value, or empty string when unset.
@@ -48,6 +62,7 @@ function getTicketExpirationStatus(ticket, currentSemesterKey) {
 module.exports = {
     ALLOWED_STATUSES,
     formatDisplayName,
+    formatSenderDisplayName,
     getCurrentSemesterKey,
     getTicketExpirationStatus
 }

@@ -25,9 +25,11 @@ function resolveCredential(credential, label) {
 /**
  * Sends a pre-composed RFC 5322 raw email through Amazon SESv2.
  *
+ * Omits FromEmailAddress on SendEmailCommand so SES preserves the raw MIME
+ * From header (including display name) built by composeRawEmail.
+ *
  * @param {Object} params
  * @param {Buffer|Uint8Array} params.rawEmailBuffer - Complete RFC 5322 message bytes.
- * @param {string} params.fromAddress - Verified SES sender email address.
  * @param {string} params.recipientEmail - Envelope recipient email address.
  * @param {string} params.awsRegion - AWS region hosting the SES identity.
  * @param {Object|string} params.accessKeyId - Firebase secret or string containing AWS access key ID.
@@ -37,19 +39,14 @@ function resolveCredential(credential, label) {
  */
 async function sendRawEmailViaSes({
     rawEmailBuffer,
-    fromAddress,
     recipientEmail,
     awsRegion,
     accessKeyId,
     secretAccessKey
 }) {
-    // 1. Validate raw email bytes and addressing fields.
+    // 1. Validate raw email bytes and recipient address.
     if ((!Buffer.isBuffer(rawEmailBuffer) && !(rawEmailBuffer instanceof Uint8Array)) || rawEmailBuffer.byteLength === 0) {
         throw new Error("A non-empty rawEmailBuffer is required.")
-    }
-
-    if (typeof fromAddress !== "string" || !fromAddress.trim()) {
-        throw new Error("A valid fromAddress is required.")
     }
 
     if (typeof recipientEmail !== "string" || !recipientEmail.trim()) {

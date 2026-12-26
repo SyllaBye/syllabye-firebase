@@ -10,8 +10,7 @@ const { updateEmailMessageDelivery } = require("../shared/updateEmailMessageDeli
  * @param {string} [params.ticketKey] - Optional parent ticket document ID for delivery tracking.
  * @param {string} [params.messageKey] - Optional message document ID for delivery tracking.
  * @param {string[]} params.recipientEmails - Recipient email addresses to deliver to.
- * @param {string} params.fromAddress - Verified SES sender email address.
- * @param {function(string): (Buffer|Uint8Array|Promise<Buffer|Uint8Array>)} [params.buildRawEmail] - Optional per-recipient raw email builder.
+ * @param {function(string): (Buffer|Uint8Array|Promise<Buffer|Uint8Array>)} [params.buildRawEmail] - Optional per-recipient raw email builder (includes the From header).
  * @param {Buffer|Uint8Array} [params.rawEmailBuffer] - Shared raw email buffer when buildRawEmail is omitted.
  * @param {string} params.awsRegion - AWS region hosting the SES identity.
  * @param {Object|string} params.accessKeyId - Firebase secret or string containing AWS access key ID.
@@ -23,7 +22,6 @@ async function broadcastTicketEmail({
     ticketKey,
     messageKey,
     recipientEmails,
-    fromAddress,
     buildRawEmail,
     rawEmailBuffer,
     awsRegion,
@@ -33,7 +31,6 @@ async function broadcastTicketEmail({
     // 1. Deliver individually to each recipient so one failure never blocks others.
     const { successfulRecipients, failedRecipients } = await deliverIndividually({
         recipientEmails,
-        fromAddress,
         buildRawEmail: typeof buildRawEmail === "function" ? buildRawEmail : () => rawEmailBuffer,
         awsRegion,
         accessKeyId,
