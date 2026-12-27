@@ -97,6 +97,7 @@ function sanitizeFilename(filename) {
  * @param {string} [params.messageId] - Optional Message-ID header value.
  * @param {string} [params.inReplyTo] - Optional In-Reply-To header value.
  * @param {string|string[]} [params.references] - Optional References header value(s).
+ * @param {string} [params.entityRefId] - Optional X-Entity-Ref-ID header value to separate distinct email threads in clients like Gmail.
  * @param {string} [params.text] - Optional plain-text body.
  * @param {string} [params.html] - Optional HTML body.
  * @param {Array<Object>} [params.attachments=[]] - Optional attachments.
@@ -111,6 +112,7 @@ function composeRawEmail({
     messageId,
     inReplyTo,
     references,
+    entityRefId,
     text,
     html,
     attachments = []
@@ -166,6 +168,11 @@ function composeRawEmail({
     const formattedReferences = formatReferencesHeader(references)
     if (formattedReferences) {
         message.setHeader("References", formattedReferences)
+    }
+
+    const cleanEntityRefId = sanitizeHeaderValue(entityRefId)
+    if (cleanEntityRefId) {
+        message.setHeader("X-Entity-Ref-ID", cleanEntityRefId)
     }
 
     // 3. Add UTF-8 base64 body parts (handles text-only, html-only, and multipart/alternative).

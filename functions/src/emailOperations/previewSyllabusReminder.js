@@ -12,6 +12,7 @@ const { formatDisplayName } = require("./utils/shared/reminderHelpers.js")
  * @param {*} data - Incoming callable request.data payload.
  * @returns {{
  *     professorName: string,
+ *     professorEmail: string,
  *     offerings: string[],
  *     extraNote: string
  * }} Normalized preview template inputs.
@@ -27,6 +28,10 @@ function validatePreviewPayload(data) {
         throw new HttpsError("invalid-argument", "professorName must be a string.")
     }
 
+    if (typeof payload.professorEmail !== "string" || !payload.professorEmail.trim()) {
+        throw new HttpsError("invalid-argument", "professorEmail must be a non-empty string.")
+    }
+
     if (payload.offerings !== undefined && !Array.isArray(payload.offerings)) {
         throw new HttpsError("invalid-argument", "offerings must be an array of strings.")
     }
@@ -37,6 +42,7 @@ function validatePreviewPayload(data) {
 
     return {
         professorName: payload.professorName ?? "",
+        professorEmail: payload.professorEmail.trim().toLowerCase(),
         offerings: Array.isArray(payload.offerings)
             ? payload.offerings.map(item => String(item ?? ""))
             : [],
@@ -50,6 +56,11 @@ function validatePreviewPayload(data) {
  * preview modal so admins see the exact subject and body produced by the backend.
  *
  * @param {Object} request - Firebase callable request object.
+ * @param {Object} request.data - Preview payload.
+ * @param {string} [request.data.professorName] - Display name shown in the greeting.
+ * @param {string} request.data.professorEmail - Email used to pre-fill the sign-in deep-link.
+ * @param {string[]} [request.data.offerings] - Pending offering strings to list.
+ * @param {string} [request.data.extraNote] - Optional plain-text sender note.
  * @returns {Promise<{ subject: string, text: string, html: string }>} Rendered email content.
  */
 exports.previewSyllabusReminder = onCall(async (request) => {
@@ -61,6 +72,7 @@ exports.previewSyllabusReminder = onCall(async (request) => {
     // 2. Validate incoming preview parameters at the callable boundary.
     const {
         professorName,
+        professorEmail,
         offerings,
         extraNote
     } = validatePreviewPayload(request.data)
@@ -68,6 +80,7 @@ exports.previewSyllabusReminder = onCall(async (request) => {
     // 3. Render the unified syllabusReminder template (minimal HTML + plain-text fallback).
     return renderTemplate("syllabusReminder", {
         professorName,
+        professorEmail,
         senderName,
         offerings,
         appUrl: APP_URL,

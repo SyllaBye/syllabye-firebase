@@ -370,9 +370,11 @@ exports.sendSyllabusReminders = onCall({
             const replyAddress = `${ticketKey}${REPLY_DOMAIN}`
             const { subject, text, html } = renderTemplate("syllabusReminder", {
                 professorName,
+                professorEmail,
                 senderName: adminName,
                 offerings,
                 appUrl: APP_URL,
+                ticketKey,
                 extraNote
             })
 
@@ -385,7 +387,8 @@ exports.sendSyllabusReminders = onCall({
                 subject,
                 text,
                 html,
-                messageId
+                messageId,
+                entityRefId: ticketKey
             })
             const messageKey = hashEmailBuffer(rawEmailBuffer)
 

@@ -19,6 +19,7 @@ import { Spinner } from "@/shadcn/ui/spinner";
 const SAMPLE_PROFESSOR = {
     nameFirst: "John",
     nameLast: "Doe",
+    email: "jdoe@lewisu.edu",
     offerings: [
         "CPSC 44000-001: Software Engineering",
         "DATA 20000-003: Introduction to Data Science",
@@ -49,6 +50,7 @@ export default function EmailPreviewDialog({
 
     const activeRecipient = selectedProfessor ?? SAMPLE_PROFESSOR;
     const recipientName = `${activeRecipient.nameFirst} ${activeRecipient.nameLast}`.trim();
+    const recipientEmail = activeRecipient.email || "";
     const serializedOfferings = JSON.stringify(
         Array.isArray(activeRecipient.offerings) ? activeRecipient.offerings : []
     );
@@ -65,6 +67,7 @@ export default function EmailPreviewDialog({
             try {
                 const response = await previewSyllabusReminder({
                     professorName: recipientName,
+                    professorEmail: recipientEmail,
                     offerings: JSON.parse(serializedOfferings),
                     extraNote: extraNote.trim(),
                 });
@@ -92,7 +95,7 @@ export default function EmailPreviewDialog({
         return () => {
             cancelled = true;
         };
-    }, [open, recipientName, serializedOfferings, extraNote]);
+    }, [open, recipientName, recipientEmail, serializedOfferings, extraNote]);
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>

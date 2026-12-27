@@ -71,23 +71,33 @@ function renderAlignedOfferingsHtml(parsedOfferings) {
  *
  * @param {Object} data - Template data.
  * @param {string} [data.professorName] - Display name of the professor.
+ * @param {string} data.professorEmail - Email address used to pre-fill the sign-in deep-link.
  * @param {string} [data.senderName] - Display name of the admin sending the reminder.
  * @param {string[]} [data.offerings] - Course offerings still needing syllabi.
  * @param {string} [data.appUrl] - Base URL for the SyllaBye web application.
+ * @param {string} [data.ticketKey] - Ticket ID whose first 6 characters are appended to the subject to prevent cross-ticket threading.
  * @param {string} [data.extraNote] - Optional unlabeled plain-text note paragraph.
  * @returns {{ subject: string, text: string, html: string }} Rendered email content.
  */
 function syllabusReminder({
     professorName,
+    professorEmail,
     senderName,
     offerings,
     appUrl,
+    ticketKey,
     extraNote
 } = {}) {
     // 1. Normalize all dynamic fields.
     const cleanProfessor = cleanLine(professorName)
+    const cleanProfessorEmail = cleanLine(professorEmail).toLowerCase()
+    if (!cleanProfessorEmail) {
+        throw new Error("professorEmail is required for syllabusReminder.")
+    }
+
     const cleanSender = cleanLine(senderName)
-    const cleanAppUrl = cleanLine(appUrl) || "https://syllabye.org"
+    const baseAppUrl = cleanLine(appUrl) || "https://syllabye.org"
+    const cleanAppUrl = `${baseAppUrl.replace(/\/+$/, "")}/?email=${encodeURIComponent(cleanProfessorEmail)}`
     const normalizedOfferings = Array.isArray(offerings)
         ? offerings.map(cleanLine).filter(item => item.length > 0)
         : []
@@ -97,7 +107,10 @@ function syllabusReminder({
         : String(extraNote).replace(/\r\n/g, "\n").replace(/\r/g, "\n").trim()
 
     const greeting = cleanProfessor ? `Hello ${cleanProfessor},` : "Hello Professor,"
-    const subject = "Action Required: Submit Your Syllabi"
+    const shortTicketId = cleanLine(ticketKey).slice(0, 6)
+    const subject = shortTicketId
+        ? `Action Required: Submit Your Syllabi [${shortTicketId}]`
+        : "Action Required: Submit Your Syllabi"
 
     // 2. Build plain-text fallback body.
     const textLines = [
