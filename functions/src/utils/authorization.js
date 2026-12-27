@@ -82,11 +82,45 @@ async function requireAdmin(request) {
     return userDoc
 }
 
+/**
+ * Ensures the caller is either an active admin or the active professor
+ * assigned to the target offering.
+ *
+ * @param {Object} request - Firebase callable request object.
+ * @param {string|null|undefined} assignedProfessorKey - Offering's professorKey field.
+ * @returns {Promise<FirebaseFirestore.DocumentSnapshot>} The caller's users document snapshot.
+ */
+async function requireAdminOrAssignedProfessor(request, assignedProfessorKey) {
+    const authId = request.auth?.uid
+    if (!authId) {
+        throw new HttpsError("unauthenticated", "Authentication required.")
+    }
+
+    const userDoc = await getUserDocument(authId)
+    const userData = userDoc.data() || {}
+    const isAdmin = userData.activeAdmin === true
+    const isAssignedProfessor = (
+        userData.activeProfessor === true &&
+        Boolean(assignedProfessorKey) &&
+        userDoc.id === assignedProfessorKey
+    )
+
+    if (!isAdmin && !isAssignedProfessor) {
+        throw new HttpsError(
+            "permission-denied",
+            "Admin access or assigned professor access is required."
+        )
+    }
+
+    return userDoc
+}
+
 
 module.exports = {
     isActiveUser,
     isActiveDeveloper,
     getUserDocument,
     requireProfessor,
-    requireAdmin
+    requireAdmin,
+    requireAdminOrAssignedProfessor
 }
