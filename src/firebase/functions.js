@@ -22,7 +22,6 @@ export { getProfessors } from "./functions/getProfessors";
 export { getOfferings } from "./functions/getOfferings";
 export const resolveCurrentUser = httpsCallable(functions, "firestoreOperations-resolveCurrentUser");
 export const previewSyllabusReminder = httpsCallable(functions, "emailOperations-previewSyllabusReminder");
-export const findUserEmailHint = httpsCallable(functions, "authOperations-findUserEmailHint");
 
 export const completeSyllabusMetadataReview = httpsCallable(functions, "firestoreOperations-completeSyllabusMetadataReview")
 export const scoreSyllabusOfferingMatch = httpsCallable(functions, "syllabus-scoreSyllabusOfferingMatch");

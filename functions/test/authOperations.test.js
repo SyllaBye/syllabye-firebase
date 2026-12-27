@@ -7,7 +7,6 @@ const templates = require("../src/emailOperations/templates/index.js")
 
 const AUTH_OPS_DIR = path.resolve(__dirname, "../src/authOperations")
 const SEND_LINK_PATH = path.join(AUTH_OPS_DIR, "sendEmailSignInLink.js")
-const FIND_HINT_PATH = path.join(AUTH_OPS_DIR, "findUserEmailHint.js")
 
 class MockHttpsError extends Error {
     constructor(code, message) {
@@ -163,29 +162,6 @@ function createSendLinkHarness({ users = [], userAuth = [], failedRecipients = [
     return { sendEmailSignInLink, generatedCalls, sentEmails }
 }
 
-/**
- * Builds common stubs for loading findUserEmailHint against an in-memory users list.
- *
- * @param {Array<{ id: string, data: Object }>} users - Seeded users.
- * @returns {Function} Callable handler.
- */
-function createFindHintHandler(users = []) {
-    const db = createMockDb({ users })
-    const { findUserEmailHint } = loadWithMocks(FIND_HINT_PATH, {
-        "firebase-functions/v2/https": {
-            onCall: (handler) => handler,
-            HttpsError: MockHttpsError
-        },
-        "firebase-admin/firestore": {
-            getFirestore: () => db
-        },
-        "#utils/authorization.js": {
-            isActiveUser: (userData) => userData?.activeProfessor === true || userData?.activeAdmin === true
-        }
-    })
-    return findUserEmailHint
-}
-
 test("emailSignInLink template renders SyllaBye branding and escapes HTML", () => {
     const rendered = templates.renderTemplate("emailSignInLink", {
         signInUrl: "https://syllabye.org/auth/email-link?oobCode=abc&email=test@example.edu",
@@ -205,23 +181,12 @@ test("emailSignInLink template renders SyllaBye branding and escapes HTML", () =
     assert.doesNotMatch(unsafe.html, /href="javascript:/)
 })
 
-test("sendEmailSignInLink rejects invalid or ambiguous payloads", async () => {
+test("sendEmailSignInLink rejects invalid payloads", async () => {
     const { sendEmailSignInLink } = createSendLinkHarness()
 
     await assert.rejects(() => sendEmailSignInLink({ data: null }), { code: "invalid-argument" })
     await assert.rejects(() => sendEmailSignInLink({ data: {} }), { code: "invalid-argument" })
-    await assert.rejects(
-        () => sendEmailSignInLink({ data: { email: "a@example.edu", userKey: "u1" } }),
-        { code: "invalid-argument" }
-    )
-    await assert.rejects(
-        () => sendEmailSignInLink({ data: { userKey: "u1" } }),
-        { code: "unauthenticated" }
-    )
-    await assert.rejects(
-        () => sendEmailSignInLink({ auth: { uid: "auth1" }, data: { userKey: "bad/key" } }),
-        { code: "invalid-argument" }
-    )
+    await assert.rejects(() => sendEmailSignInLink({ data: { email: "   " } }), { code: "invalid-argument" })
 })
 
 test("sendEmailSignInLink returns { sent: true } without emailing unknown users", async () => {
@@ -275,7 +240,7 @@ test("sendEmailSignInLink blocks signed-in developer from emailing non-developer
     })
 
     await assert.rejects(
-        () => sendEmailSignInLink({ auth: { uid: "auth-dev" }, data: { userKey: "prof1" } }),
+        () => sendEmailSignInLink({ auth: { uid: "auth-dev" }, data: { email: "prof@example.edu" } }),
         { code: "permission-denied" }
     )
     assert.strictEqual(generatedCalls.length, 0)
@@ -283,42 +248,8 @@ test("sendEmailSignInLink blocks signed-in developer from emailing non-developer
 
     const allowedRes = await sendEmailSignInLink({
         auth: { uid: "auth-dev" },
-        data: { userKey: "dev2" }
+        data: { email: "dev2@example.edu" }
     })
     assert.deepStrictEqual(allowedRes, { sent: true })
     assert.strictEqual(sentEmails.length, 1)
-})
-
-test("findUserEmailHint requires authentication and validates names", async () => {
-    const findUserEmailHint = createFindHintHandler()
-
-    await assert.rejects(
-        () => findUserEmailHint({ data: { nameFirst: "Alex", nameLast: "Doe" } }),
-        { code: "unauthenticated" }
-    )
-    await assert.rejects(
-        () => findUserEmailHint({ auth: { uid: "auth1" }, data: { nameFirst: "Alex" } }),
-        { code: "invalid-argument" }
-    )
-})
-
-test("findUserEmailHint matches case-insensitively and returns all duplicate masked hints", async () => {
-    const findUserEmailHint = createFindHintHandler([
-        { id: "u1", data: { nameFirst: "Alex", nameLast: "Smith", email: "asmith@example.edu", activeProfessor: true } },
-        { id: "u2", data: { nameFirst: "alex", nameLast: "SMITH", email: "al@example.edu", activeAdmin: true } },
-        { id: "u3", data: { nameFirst: "Alex", nameLast: "Smith", email: "inactive@example.edu", activeProfessor: false } },
-        { id: "u4", data: { nameFirst: "Sam", nameLast: "Lee", email: "slee@example.edu", activeProfessor: true } }
-    ])
-
-    const res = await findUserEmailHint({
-        auth: { uid: "auth1" },
-        data: { nameFirst: "  ALEX ", nameLast: "smith " }
-    })
-
-    assert.deepStrictEqual(res, {
-        matches: [
-            { userKey: "u1", maskedEmail: "a***h@example.edu" },
-            { userKey: "u2", maskedEmail: "a***@example.edu" }
-        ]
-    })
 })

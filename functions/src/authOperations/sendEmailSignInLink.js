@@ -27,21 +27,19 @@ const awsConfig = {
  * Generates a Firebase one-time sign-in link and emails it via verified AWS
  * SESv2 (no-reply@syllabye.org).
  *
- * Accepts either `{ email }` (from the public Login page) or `{ userKey }`
- * (from the authenticated UnauthorizedAccess lookup card). Unknown emails
- * return `{ sent: true }` to avoid account enumeration. Signed-in developers
- * are blocked from triggering links to non-developers.
+ * Unknown or inactive emails return `{ sent: true }` to avoid account
+ * enumeration. Signed-in developers are blocked from triggering links to
+ * non-developers.
  *
  * @param {Object} request - Firebase callable request object.
- * @param {Object} request.data - Callable payload (provide exactly one of email or userKey).
- * @param {string} [request.data.email] - Email address for public Login page requests.
- * @param {string} [request.data.userKey] - Firestore users doc ID for authenticated lookup requests.
+ * @param {Object} request.data - Callable payload.
+ * @param {string} request.data.email - Target email address from the Login page.
  * @returns {Promise<{ sent: boolean }>} Generic completion indicator.
  */
 exports.sendEmailSignInLink = onCall({
     secrets: [AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY]
 }, async (request) => {
-    // 1. Validate mutually exclusive boundary inputs.
+    // 1. Validate boundary input.
     const requestData = request.data
     if (!requestData || typeof requestData !== "object" || Array.isArray(requestData)) {
         throw new HttpsError("invalid-argument", "Request payload must be an object.")
@@ -50,44 +48,21 @@ exports.sendEmailSignInLink = onCall({
     const requestedEmail = typeof requestData.email === "string"
         ? requestData.email.trim().toLowerCase()
         : ""
-    const requestedUserKey = typeof requestData.userKey === "string"
-        ? requestData.userKey.trim()
-        : ""
 
-    if ((!requestedEmail && !requestedUserKey) || (requestedEmail && requestedUserKey)) {
-        throw new HttpsError(
-            "invalid-argument",
-            "Provide exactly one of email or userKey."
-        )
-    }
-
-    if (requestedUserKey && !request.auth?.uid) {
-        throw new HttpsError("unauthenticated", "Authentication required to send by userKey.")
-    }
-
-    if (requestedUserKey && requestedUserKey.includes("/")) {
-        throw new HttpsError("invalid-argument", "Invalid userKey.")
+    if (!requestedEmail) {
+        throw new HttpsError("invalid-argument", "A valid email address is required.")
     }
 
     // 2. Resolve the target active user document.
-    let targetUserData = null
-    if (requestedUserKey) {
-        const targetUserSnapshot = await db.collection("users").doc(requestedUserKey).get()
-        if (!targetUserSnapshot.exists || !isActiveUser(targetUserSnapshot.data())) {
-            throw new HttpsError("not-found", "No active SyllaBye user found.")
-        }
-        targetUserData = targetUserSnapshot.data() || {}
-    } else {
-        const matchingUsersSnapshot = await db.collection("users")
-            .where("email", "==", requestedEmail)
-            .get()
-        const activeUserDoc = matchingUsersSnapshot.docs.find(doc => isActiveUser(doc.data()))
-        if (!activeUserDoc) {
-            return { sent: true }
-        }
-        targetUserData = activeUserDoc.data() || {}
+    const matchingUsersSnapshot = await db.collection("users")
+        .where("email", "==", requestedEmail)
+        .get()
+    const activeUserDoc = matchingUsersSnapshot.docs.find(doc => isActiveUser(doc.data()))
+    if (!activeUserDoc) {
+        return { sent: true }
     }
 
+    const targetUserData = activeUserDoc.data() || {}
     const targetEmail = typeof targetUserData.email === "string"
         ? targetUserData.email.trim().toLowerCase()
         : ""
