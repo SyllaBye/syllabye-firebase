@@ -56,7 +56,7 @@ export default function EmailSentView({ email, onBack }) {
             : "Resend link";
 
     return (
-        <CardContent className="flex min-h-[300px] flex-col items-center justify-between gap-6 py-4 text-center">
+        <CardContent className="flex min-h-[250px] flex-col items-center justify-between gap-6 p-1 text-center">
             <div className="flex flex-col items-center gap-2">
                 <div className="flex size-10 items-center justify-center rounded-full bg-green-100 text-green-700 dark:bg-green-950/60 dark:text-green-300">
                     <MailCheck className="size-5" />

@@ -27,9 +27,8 @@ const awsConfig = {
  * Generates a Firebase one-time sign-in link and emails it via verified AWS
  * SESv2 (no-reply@syllabye.org).
  *
- * Unknown or inactive emails return `{ sent: true }` to avoid account
- * enumeration. Signed-in developers are blocked from triggering links to
- * non-developers.
+ * Throws `not-found` when no active SyllaBye user matches the email address.
+ * Signed-in developers are blocked from triggering links to non-developers.
  *
  * @param {Object} request - Firebase callable request object.
  * @param {Object} request.data - Callable payload.
@@ -59,7 +58,10 @@ exports.sendEmailSignInLink = onCall({
         .get()
     const activeUserDoc = matchingUsersSnapshot.docs.find(doc => isActiveUser(doc.data()))
     if (!activeUserDoc) {
-        return { sent: true }
+        throw new HttpsError(
+            "not-found",
+            "No active SyllaBye account was found for that email address. Please use the email where you received your SyllaBye reminder email."
+        )
     }
 
     const targetUserData = activeUserDoc.data() || {}
@@ -67,7 +69,10 @@ exports.sendEmailSignInLink = onCall({
         ? targetUserData.email.trim().toLowerCase()
         : ""
     if (!targetEmail) {
-        return { sent: true }
+        throw new HttpsError(
+            "not-found",
+            "No active SyllaBye account was found for that email address. Please use the email where you received your SyllaBye reminder email."
+        )
     }
 
     // 3. Hard safeguard: signed-in developer accounts may only email other developers.

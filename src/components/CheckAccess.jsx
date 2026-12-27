@@ -42,7 +42,7 @@ export function CheckAccess({ children, allowedRoles }) {
         (allowedRoles.includes("professor") && data.activeProfessor);
 
     if (!hasAccess) {
-        return <Navigate to="/unauthorizedaccess" replace />;
+        return <Navigate to="/unauthorizedaccess" replace state={{ reason: "missing-role", from }} />;
     }
 
     return children;

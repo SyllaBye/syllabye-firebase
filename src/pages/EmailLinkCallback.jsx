@@ -43,7 +43,7 @@ export default function EmailLinkCallback() {
     const actionUrl = window.location.href;
     const [isValidLink] = useState(() => isSignInWithEmailLink(auth, actionUrl));
     const [initialEmail] = useState(
-        () => getStoredEmailForSignIn() || (searchParams.get("email") || "").trim().toLowerCase()
+        () => (searchParams.get("email") || "").trim().toLowerCase() || getStoredEmailForSignIn()
     );
 
     const [emailInput, setEmailInput] = useState(initialEmail);

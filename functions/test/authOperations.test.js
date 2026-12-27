@@ -189,18 +189,21 @@ test("sendEmailSignInLink rejects invalid payloads", async () => {
     await assert.rejects(() => sendEmailSignInLink({ data: { email: "   " } }), { code: "invalid-argument" })
 })
 
-test("sendEmailSignInLink returns { sent: true } without emailing unknown users", async () => {
+test("sendEmailSignInLink rejects unknown or inactive emails with not-found", async () => {
     const { sendEmailSignInLink, generatedCalls, sentEmails } = createSendLinkHarness({
         users: [
             { id: "inactive1", data: { email: "old@example.edu", activeProfessor: false, activeAdmin: false } }
         ]
     })
 
-    const unknownRes = await sendEmailSignInLink({ data: { email: "missing@example.edu" } })
-    const inactiveRes = await sendEmailSignInLink({ data: { email: "old@example.edu" } })
-
-    assert.deepStrictEqual(unknownRes, { sent: true })
-    assert.deepStrictEqual(inactiveRes, { sent: true })
+    await assert.rejects(
+        () => sendEmailSignInLink({ data: { email: "missing@example.edu" } }),
+        { code: "not-found" }
+    )
+    await assert.rejects(
+        () => sendEmailSignInLink({ data: { email: "old@example.edu" } }),
+        { code: "not-found" }
+    )
     assert.strictEqual(generatedCalls.length, 0)
     assert.strictEqual(sentEmails.length, 0)
 })
