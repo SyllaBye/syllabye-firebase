@@ -49,7 +49,6 @@ function Login() {
             {view === "email-sent" ? (
                 <EmailSentView
                     email={effectiveEmail}
-                    onResend={() => {}}
                     onBack={() => setView("signin")}
                 />
             ) : (

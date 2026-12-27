@@ -19,7 +19,7 @@ export default function AuthCardShell({ children }) {
             </Card>
 
             <p className="text-xs text-muted-foreground">
-                SyllaBye · Lewis University Computer Science Capstone
+                SyllaBye · A Lewis University Computer Science Capstone Project
             </p>
         </div>
     );

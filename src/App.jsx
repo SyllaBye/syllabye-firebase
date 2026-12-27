@@ -1,6 +1,7 @@
 import './css/App.css';
 import { Toaster } from "@/shadcn/ui/sonner";
 import Login from './pages/Login';
+import EmailLinkCallback from './pages/EmailLinkCallback';
 import DeveloperInformation from './pages/DeveloperInformation';
 import UnauthorizedAccess from "./pages/UnauthorizedAccess";
 import {AuthProvider} from './context/AuthContext';
@@ -31,6 +32,7 @@ function App() {
                                     <Login />
                                 </RedirectIfAuthenticated>
                             } />
+                            <Route path="/auth/email-link" element={<EmailLinkCallback />} />
                             <Route path="/unauthorizedaccess" element={<UnauthorizedAccess />} />
 
                             <Route path="/developers" element={

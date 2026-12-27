@@ -4,7 +4,7 @@ import { signOut } from "firebase/auth";
 import { AlertCircle, AlertTriangle, Lock } from "lucide-react";
 
 import { auth } from "@/firebase/firebase";
-import { signInWithGoogle } from "@/firebase/auth";
+import { requestEmailSignInLink, signInWithGoogle } from "@/firebase/auth";
 import { Alert, AlertDescription, AlertTitle } from "@/shadcn/ui/alert";
 import { Button } from "@/shadcn/ui/button";
 import { CardContent, CardDescription, CardHeader, CardTitle } from "@/shadcn/ui/card";
@@ -73,9 +73,20 @@ export default function SignInView({
         }
     }
 
-    function handleSendEmailLink() {
-        setLinkError("Email sign-in links will be enabled in Stage 3B.");
-        setLinkStatus("error");
+    async function handleSendEmailLink(event) {
+        event.preventDefault();
+        if (!effectiveEmail) return;
+
+        setLinkError(null);
+        setLinkStatus("sending");
+        try {
+            await requestEmailSignInLink(effectiveEmail);
+            setLinkStatus("idle");
+            onEmailLinkSent();
+        } catch (error) {
+            setLinkError(error?.message || "Could not send a sign-in link. Please try again.");
+            setLinkStatus("error");
+        }
     }
 
     return (
@@ -129,70 +140,72 @@ export default function SignInView({
                 </div>
 
                 {/* Locked email chip from ?email= or direct editable input */}
-                {lockedEmail ? (
-                    <Item variant="outline" size="xs" className="flex-nowrap bg-muted/40">
-                        <ItemMedia variant="icon">
-                            <Lock className="text-muted-foreground" />
-                        </ItemMedia>
-                        <ItemContent className="min-w-0">
-                            <ItemTitle className="w-full truncate font-normal">
-                                <span className="truncate">
-                                    <span className="text-muted-foreground">Signing in as </span>
-                                    <span className="font-medium">{lockedEmail}</span>
-                                </span>
-                            </ItemTitle>
-                        </ItemContent>
-                        <ItemActions>
-                            <Button
-                                type="button"
-                                variant="link"
-                                size="xs"
-                                onClick={() => {
-                                    onUnlockEmail();
-                                    setGoogleAuthError(null);
-                                }}
-                            >
-                                Change
-                            </Button>
-                        </ItemActions>
-                    </Item>
-                ) : (
-                    <Field className="gap-1">
-                        <FieldLabel htmlFor="login-email" className="leading-none">Email</FieldLabel>
-                        <Input
-                            id="login-email"
-                            type="email"
-                            value={email}
-                            onChange={(event) => onEmailChange(event.target.value)}
-                            placeholder="name@lewisu.edu"
-                            autoComplete="email"
-                        />
-                    </Field>
-                )}
-
-                {linkError && (
-                    <Alert variant="destructive" className="border-destructive/50 bg-destructive/10">
-                        <AlertCircle />
-                        <AlertTitle className="text-destructive">Unable to send link</AlertTitle>
-                        <AlertDescription className="text-sm text-muted-foreground">{linkError}</AlertDescription>
-                    </Alert>
-                )}
-
-                <Button
-                    type="button"
-                    className="w-full"
-                    disabled={!effectiveEmail || linkStatus === "sending"}
-                    onClick={handleSendEmailLink}
-                >
-                    {linkStatus === "sending" ? (
-                        <>
-                            <Spinner />
-                            Sending link...
-                        </>
+                <form className="flex flex-col gap-4" onSubmit={handleSendEmailLink}>
+                    {lockedEmail ? (
+                        <Item variant="outline" size="xs" className="flex-nowrap bg-muted/40">
+                            <ItemMedia variant="icon">
+                                <Lock className="text-muted-foreground" />
+                            </ItemMedia>
+                            <ItemContent className="min-w-0">
+                                <ItemTitle className="w-full truncate font-normal">
+                                    <span className="truncate">
+                                        <span className="text-muted-foreground">Signing in as </span>
+                                        <span className="font-medium">{lockedEmail}</span>
+                                    </span>
+                                </ItemTitle>
+                            </ItemContent>
+                            <ItemActions>
+                                <Button
+                                    type="button"
+                                    variant="link"
+                                    size="xs"
+                                    onClick={() => {
+                                        onUnlockEmail();
+                                        setGoogleAuthError(null);
+                                        setLinkError(null);
+                                    }}
+                                >
+                                    Change
+                                </Button>
+                            </ItemActions>
+                        </Item>
                     ) : (
-                        "Send sign-in link"
+                        <Field className="gap-1">
+                            <FieldLabel htmlFor="login-email" className="leading-none">Email</FieldLabel>
+                            <Input
+                                id="login-email"
+                                type="email"
+                                value={email}
+                                onChange={(event) => onEmailChange(event.target.value)}
+                                placeholder="name@lewisu.edu"
+                                autoComplete="email"
+                            />
+                        </Field>
                     )}
-                </Button>
+
+                    {linkError && (
+                        <Alert variant="destructive" className="border-destructive/50 bg-destructive/10">
+                            <AlertCircle />
+                            <AlertTitle className="text-destructive">Unable to send link</AlertTitle>
+                            <AlertDescription className="text-sm text-muted-foreground">{linkError}</AlertDescription>
+                        </Alert>
+                    )}
+
+                    <Button
+                        type="submit"
+                        className="w-full"
+                        disabled={!effectiveEmail || linkStatus === "sending"}
+                    >
+                        {linkStatus === "sending" ? (
+                            <>
+                                <Spinner />
+                                Sending link...
+                            </>
+                        ) : (
+                            "Send sign-in link"
+                        )}
+                    </Button>
+                </form>
             </CardContent>
         </>
     );
