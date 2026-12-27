@@ -197,6 +197,7 @@ test("escapeHtml and textToHtmlParagraphs escape HTML safely", () => {
 test("syllabusReminder renders unified minimal HTML and plain-text fallback with SyllaBye branding, aligned offerings, and escaped extraNote", () => {
     const payload = {
         professorName: "Jane <Doe>",
+        professorEmail: "  Jane.Doe@Example.EDU ",
         senderName: "Alex Admin",
         offerings: [
             "CS 101-01: Intro to CS",
@@ -216,14 +217,14 @@ test("syllabusReminder renders unified minimal HTML and plain-text fallback with
     assert.ok(rendered.text.includes("• CPSC 24500-001: Object-Oriented Programming"))
     assert.ok(rendered.text.includes("Please include the grading scale."))
     assert.ok(!rendered.text.includes("Note from sender"))
-    assert.ok(rendered.text.includes("https://syllabye.org"))
+    assert.ok(rendered.text.includes("https://syllabye.org/?email=jane.doe%40example.edu"))
     assert.ok(rendered.text.includes("Lewis University students"))
     assert.ok(rendered.text.includes("Alex Admin\nand the SyllaBye team"))
 
     assert.ok(!rendered.html.includes("Submission deadline:"))
     assert.ok(rendered.html.includes("<strong>Course offerings still needed:</strong>"))
     assert.ok(rendered.html.includes("<td>•</td>") || rendered.html.includes(">•</td>"))
-    assert.ok(rendered.html.includes("href=\"https://syllabye.org\""))
+    assert.ok(rendered.html.includes("href=\"https://syllabye.org/?email=jane.doe%40example.edu\""))
     assert.ok(rendered.html.includes("Jane &lt;Doe&gt;"))
     assert.ok(!rendered.html.includes("<script>"))
     assert.ok(rendered.html.includes("&lt;script&gt;alert(&#39;xss&#39;)&lt;/script&gt;"))
@@ -233,8 +234,13 @@ test("syllabusReminder renders unified minimal HTML and plain-text fallback with
     const uploadIndex = rendered.text.indexOf("You can upload your syllabi at")
     assert.ok(offeringsIndex < noteIndex && noteIndex < uploadIndex)
 
+    assert.throws(() => templates.syllabusReminder({ ...payload, professorEmail: "" }), /professorEmail is required/)
+
     const unsafe = templates.syllabusReminder({ ...payload, appUrl: "javascript:alert(1)" })
     assert.ok(!unsafe.html.includes("href=\"javascript:"))
+
+    const tagged = templates.syllabusReminder({ ...payload, ticketKey: "a3f9c2z999" })
+    assert.strictEqual(tagged.subject, "Action Required: Submit Your Syllabi [a3f9c2]")
 })
 
 test("reminderBatchSummary renders sender, respondents, mixed types, and succeeded/failed professors", () => {
@@ -1064,6 +1070,11 @@ test("sendSyllabusReminders creates semesterKey tickets, filters respondents to 
         rawFrom.includes("Alex Admin via SyllaBye") ||
         rawFrom.includes(Buffer.from("Alex Admin via SyllaBye", "utf8").toString("base64"))
     )
+    const parsedReminder = await parseInboundEmail(broadcasts[0].rawEmailBuffer)
+    assert.strictEqual(parsedReminder.subject, "Action Required: Submit Your Syllabi [ticket]")
+    assert.strictEqual(parsedReminder.headers["x-entity-ref-id"], "ticket-1")
+    assert.ok(parsedReminder.text.includes("https://syllabye.org/?email=prof1%40example.edu"))
+    assert.ok(parsedReminder.html.includes("href=\"https://syllabye.org/?email=prof1%40example.edu\""))
 
     assert.deepStrictEqual(userUpdates, [])
     assert.strictEqual(notices.length, 1)

@@ -1,15 +1,11 @@
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { getFirestore } = require("firebase-admin/firestore");
+const { requireAdmin } = require("#utils/authorization.js");
 
 const db = getFirestore();
 
 exports.updateOffering = onCall(async (request) => {
-    const authId = request.auth?.uid;
-    if (!authId) {
-        throw new HttpsError("unauthenticated", "Unauthorized");
-    }
-
-    // TODO: Add authorization check.
+    await requireAdmin(request);
 
     const { offeringId, professorKey, statusKey } = request.data;
     const offeringRef = db.collection("offerings").doc(offeringId);

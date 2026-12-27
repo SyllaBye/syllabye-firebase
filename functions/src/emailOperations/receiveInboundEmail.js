@@ -247,6 +247,7 @@ exports.receiveInboundEmail = onRequest({
                     subject: email.subject,
                     inReplyTo: email.messageId || email.inReplyTo,
                     references,
+                    entityRefId: ticket.id,
                     text: hasText ? email.text : (!hasHtml && !hasAttachments ? "" : undefined),
                     html: hasHtml ? email.html : undefined,
                     attachments: email.attachments

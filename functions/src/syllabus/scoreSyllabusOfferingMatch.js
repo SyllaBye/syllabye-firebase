@@ -6,6 +6,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import { scoreSyllabusAgainstOffering } from "./ai/scoreSyllabusAgainstOffering.js";
 import { convertDocxToPdf } from "#utils/convertDocxToPdf.js";
 import { extractFirstPageFromPdf } from "#utils/extractFirstPageFromPdf.js";
+import { requireAdminOrAssignedProfessor } from "#utils/authorization.js";
 import { GEMINI_API_KEY } from "#config/secrets.js";
 import { getServerConfig } from "#config/remoteConfig.js";
 
@@ -91,6 +92,9 @@ export const scoreSyllabusOfferingMatch = onCall(
             professorKey,
             semesterKey,
         } = offeringSnapshot.data();
+
+        // Authorize before fetching Storage files or calling Gemini.
+        await requireAdminOrAssignedProfessor(request, professorKey);
 
         // 5. Retrieve the associated professor and semester documents.
         const [professorSnapshot, semesterSnapshot] = await Promise.all([

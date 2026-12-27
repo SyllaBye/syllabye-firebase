@@ -1,0 +1,24 @@
+<svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <style>
+    .ink { fill: #171717; }
+    .cut-fill { fill: #ffffff; }
+    .cut-stroke { stroke: #ffffff; }
+    .gold-fill { fill: #d97706; }
+    .gold-stroke { stroke: #d97706; }
+    @media (prefers-color-scheme: dark) {
+      .ink { fill: #fafafa; }
+      .cut-fill { fill: #141313; }
+      .cut-stroke { stroke: #141313; }
+      .gold-fill { fill: #fbbf24; }
+      .gold-stroke { stroke: #fbbf24; }
+    }
+  </style>
+  <rect class="ink" x="11" y="19" width="35" height="39" rx="7" />
+  <path class="ink cut-stroke" d="M22.5 11L43.5 5.5L59 19.5L38 25L22.5 11Z" stroke-width="3" stroke-linejoin="round" />
+  <path class="gold-stroke" d="M55.8 20.6L55.8 34" stroke-width="2.6" stroke-linecap="round" />
+  <path class="gold-fill" d="M55.8 32.5C53.9 35.2 52.8 37.3 52.8 39C52.8 40.7 54.1 42 55.8 42C57.5 42 58.8 40.7 58.8 39C58.8 37.3 57.7 35.2 55.8 32.5Z" />
+  <circle class="gold-fill" cx="40.8" cy="15.2" r="2.2" />
+  <rect class="cut-fill" x="18" y="34" width="21" height="3.2" rx="1.6" />
+  <rect class="cut-fill" x="18" y="41.5" width="16" height="3.2" rx="1.6" />
+  <rect class="gold-fill" x="18" y="49" width="10" height="3.2" rx="1.6" />
+</svg>

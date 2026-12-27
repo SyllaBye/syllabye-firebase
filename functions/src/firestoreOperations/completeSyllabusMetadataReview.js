@@ -1,5 +1,6 @@
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
+const { requireAdminOrAssignedProfessor } = require("#utils/authorization.js");
 
 const db = getFirestore();
 
@@ -8,10 +9,6 @@ exports.completeSyllabusMetadataReview = onCall(async (request) => {
     if (!authId) {
         throw new HttpsError("unauthenticated", "Unauthorized: No auth ID found in request");
     }
-    // TODO: Add authorization check
-    // Assigned professor
-    // All admins
-
 
     const { syllabusMetadataKey } = request.data;
     if (!syllabusMetadataKey) {
@@ -34,10 +31,17 @@ exports.completeSyllabusMetadataReview = onCall(async (request) => {
     }
 
 
+    // Verify offering exists and caller is an admin or its assigned professor.
+    const offeringRef = db.collection("offerings").doc(offeringKey);
+    const offeringSnapshot = await offeringRef.get();
+    if (!offeringSnapshot.exists) {
+        throw new HttpsError("not-found", "Associated offering not found");
+    }
+
+    await requireAdminOrAssignedProfessor(request, offeringSnapshot.data()?.professorKey);
+
     // Update metadata and offering status
     const batch = db.batch();
-
-    const offeringRef = db.collection("offerings").doc(offeringKey);
 
     batch.update(metadataRef, {
         matchingReviewCompleted: true,
